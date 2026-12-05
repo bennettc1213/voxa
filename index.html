@@ -341,7 +341,9 @@ public static class KH {
  [DllImport("kernel32.dll",CharSet=CharSet.Unicode)] static extern IntPtr GetModuleHandle(string n);
  static Proc proc; static IntPtr hook;
  static HashSet<int> keys=new HashSet<int>(); static HashSet<int> down=new HashSet<int>(); static HashSet<int> swallowed=new HashSet<int>();
- public static volatile bool Active; public static volatile bool Ready;
+ public static volatile bool Active; public static volatile bool Ready; static int last=Environment.TickCount;
+ public static int IdleMs(){ return unchecked(Environment.TickCount-last); }
+ public static void Reset(){ down.Clear(); swallowed.Clear(); Active=false; }
  static bool IsMod(int v){ return (v>=0xA0&&v<=0xA5)||v==0x5B||v==0x5C||(v>=0x10&&v<=0x12); }
  static IntPtr Cb(int n, IntPtr w, IntPtr l){
   try{
@@ -350,7 +352,7 @@ public static class KH {
     long ex=Marshal.ReadIntPtr(l,16).ToInt64(); bool mine=((fl&0x10)!=0 && ex==0x564F5841L);
     if(!mine && keys.Contains(vk)){
      bool dn=(msg==0x100||msg==0x104); bool up=(msg==0x101||msg==0x105); bool swallow=false;
-     if(dn){ down.Add(vk); if(!IsMod(vk)){ bool others=true; foreach(int k in keys){ if(k!=vk && !down.Contains(k)) others=false; } if(others){ swallowed.Add(vk); swallow=true; } } }
+     if(dn){ last=Environment.TickCount; down.Add(vk); if(!IsMod(vk)){ bool others=true; foreach(int k in keys){ if(k!=vk && !down.Contains(k)) others=false; } if(others){ swallowed.Add(vk); swallow=true; } } }
      else if(up){ down.Remove(vk); if(swallowed.Remove(vk)) swallow=true; }
      bool all=true; foreach(int k in keys){ if(!down.Contains(k)) all=false; }
      Active=all;
@@ -402,6 +404,7 @@ Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition $cs
 $sig='[DllImport("winmm.dll",CharSet=CharSet.Unicode)] public static extern int mciSendString(string c, System.Text.StringBuilder r, int l, IntPtr h); [DllImport("winmm.dll")] public static extern int waveInGetNumDevs(); [DllImport("winmm.dll",CharSet=CharSet.Unicode)] public static extern int waveInGetDevCaps(IntPtr id, byte[] caps, int size); [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int k);'
 Add-Type -MemberDefinition $sig -Name W -Namespace M
 function SetFlag($v){ try{ [IO.File]::WriteAllText($Flag,$v) }catch{} }
+function Warm(){ [void][M.W]::mciSendString('open new type waveaudio alias h',$null,0,$z); [void][M.W]::mciSendString('set h time format ms bitspersample 16 channels 1 samplespersec 16000 alignment 2 bytespersec 32000',$null,0,$z); if($id -ge 0){ $rc=[M.W]::mciSendString(('set h input '+$id),$null,0,$z); if($rc -ne 0){ Write-Output ('warn microphone select failed, code '+$rc) } } }
 function MicName([int]$i){ $b=New-Object byte[] 80; [void][M.W]::waveInGetDevCaps([IntPtr]$i,$b,80); ([Text.Encoding]::Unicode.GetString($b,8,64)).Split([char]0)[0] }
 [int[]]$ks=$Keys.Split(',') | ForEach-Object { [int]$_ }
 [KH]::Start($ks)
@@ -413,26 +416,26 @@ $id=-1;$nd=[M.W]::waveInGetNumDevs()
 for($i=0;$i -lt $nd;$i++){ $nm=MicName $i; Write-Output ('mic|'+$i+'|'+$nm); if($Mic -ne 'default' -and $nm -eq $Mic){ $id=$i } }
 if($Mic -ne 'default' -and $id -lt 0){ Write-Output 'warn selected microphone not found, using default' }
 $z=[IntPtr]::Zero;$on=$false
+Warm
 Write-Output 'ready'
 while($true){
  if($hook){ $a=[KH]::Active } else { $a=$true; foreach($k in $ks){ if(([M.W]::GetAsyncKeyState($k) -band 0x8000) -eq 0){ $a=$false; break } } }
+ if($a -and $on -and $hook -and [KH]::IdleMs() -gt 2500){ [KH]::Reset(); $a=$false }
  if($a -and -not $on){
   $on=$true
-  SetFlag 'rec'
-  [void][M.W]::mciSendString('open new type waveaudio alias h',$null,0,$z)
-  [void][M.W]::mciSendString('set h time format ms bitspersample 16 channels 1 samplespersec 16000 alignment 2 bytespersec 32000',$null,0,$z)
-  if($id -ge 0){ $rc=[M.W]::mciSendString(('set h input '+$id),$null,0,$z); if($rc -ne 0){ Write-Output ('warn microphone select failed, code '+$rc) } }
   [void][M.W]::mciSendString('record h',$null,0,$z)
+  SetFlag 'rec'
   Write-Output 'DOWN'
  } elseif(-not $a -and $on){
   $on=$false
-  SetFlag 'busy'
   [void][M.W]::mciSendString('stop h',$null,0,$z)
+  SetFlag 'busy'
   [void][M.W]::mciSendString(('save h "'+$Out+'"'),$null,0,$z)
   [void][M.W]::mciSendString('close h',$null,0,$z)
   Write-Output 'SAVED'
+  Warm
  }
- Start-Sleep -Milliseconds 8
+ Start-Sleep -Milliseconds 3
 }
 `;
 const PASTE_PS=`param([string]$F)
@@ -496,7 +499,7 @@ $f.Add_Paint({ param($s,$e)
 $tm=New-Object System.Windows.Forms.Timer;$tm.Interval=33
 $tm.Add_Tick({
  $st='';try{ if([IO.File]::Exists($Flag)){ $st=([IO.File]::ReadAllText($Flag)).Trim() } }catch{}
- if($st -eq 'rec' -or $st -eq 'busy'){
+ if($st -eq 'rec'){
   if($st -eq 'rec' -and $script:mode -ne 'rec'){ [Meter]::Reset() }
   $script:mode=$st;$script:t++
   if($st -eq 'rec'){ $p=[Meter]::Peak(); if($p -lt 0){ $p=0.05+0.12*[math]::Abs([math]::Sin($script:t*0.35)) }; $v=[math]::Min(1.0,[math]::Sqrt($p)*1.5) }
