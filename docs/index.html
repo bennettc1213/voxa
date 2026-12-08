@@ -35,6 +35,18 @@ h1 em{font-style:normal;color:var(--pink)}
 .bars i:nth-child(1){height:10px;animation-delay:-.9s}.bars i:nth-child(2){height:22px;animation-delay:-.7s}.bars i:nth-child(3){height:30px;animation-delay:-.5s}.bars i:nth-child(4){height:18px;animation-delay:-.3s}.bars i:nth-child(5){height:26px;animation-delay:-.1s}.bars i:nth-child(6){height:12px;animation-delay:-.6s}.bars i:nth-child(7){height:20px;animation-delay:-.4s}
 @keyframes b{50%{transform:scaleY(.35)}}
 @media(prefers-reduced-motion:reduce){.bars i{animation:none}}
+.try{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;max-width:680px}
+.try .row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.keybtn{font:inherit;font-weight:700;color:var(--ink);background:#0b0a0b;border:2px dashed #5a3a4c;border-radius:12px;padding:10px 20px;min-width:150px;cursor:pointer}
+.keybtn.wait{border-color:var(--pink);color:var(--pink)}
+.keybtn.set{border-style:solid;border-color:var(--pink)}
+.try .hint{color:var(--mute);font-size:15px}
+.try .step{opacity:.4;transition:opacity .2s}.try .step.on{opacity:1}
+#tryBox{width:100%;min-height:120px;resize:vertical;background:#0b0a0b;color:var(--ink);border:2px solid var(--line);border-radius:12px;padding:14px;font:inherit;caret-color:var(--pink)}
+#tryBox:focus{outline:none;border-color:var(--pink);box-shadow:0 0 0 4px rgba(255,46,147,.18)}
+#tryPill{display:none;align-items:center;gap:12px;margin-top:14px;background:#111010;border:1px solid #3a2535;border-radius:99px;padding:8px 22px 8px 8px;width:max-content}
+#tryPill.show{display:inline-flex}
+#tryMsg{margin-top:12px;font-size:14px;color:var(--mute);min-height:20px}
 section{padding:54px 0}
 h2{font-size:clamp(28px,5vw,40px);letter-spacing:-.02em;margin-bottom:8px}
 .lead{color:var(--mute);margin-bottom:26px}
@@ -58,7 +70,7 @@ footer{border-top:1px solid var(--line);padding:22px 0 40px;color:var(--mute);fo
 <div class="wrap">
   <nav>
     <div class="brand"><span class="logo"><svg viewBox="0 0 34 34" fill="none" stroke="#0b0a0b" stroke-width="3.6" stroke-linecap="round"><path d="M5 17v0M11 11v12M17 6v22M23 12v10M29 15v4"/></svg></span>Voxa</div>
-    <div><a class="l" href="#setup">Setup</a><a class="l" href="#features">Features</a><a class="l" href="#faq">FAQ</a></div>
+    <div><a class="l" href="#try">Try it</a><a class="l" href="#setup">Setup</a><a class="l" href="#features">Features</a><a class="l" href="#faq">FAQ</a></div>
   </nav>
 
   <header class="hero">
@@ -68,6 +80,19 @@ footer{border-top:1px solid var(--line);padding:22px 0 40px;color:var(--mute);fo
     <p class="note">Windows 10 or 11 · about 115 MB · free</p>
     <div class="pill" aria-hidden="true"><span class="logo"><svg viewBox="0 0 34 34" fill="none" stroke="#0b0a0b" stroke-width="3.6" stroke-linecap="round"><path d="M5 17v0M11 11v12M17 6v22M23 12v10M29 15v4"/></svg></span><span class="bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
   </header>
+
+  <section id="try">
+    <h2>Try it right here</h2>
+    <p class="lead">No download needed for this demo. Works in Chrome or Edge.</p>
+    <div class="try">
+      <div class="step on" id="st1"><div class="row"><b>1. Bind your talk key</b><button class="keybtn" id="keyBtn" type="button">Click, then press a key</button></div></div>
+      <div class="step" id="st2"><p class="hint" style="margin-bottom:10px"><b style="color:var(--ink)">2. Click inside the box below</b> so you see the blinking cursor.</p>
+      <textarea id="tryBox" placeholder="Click here, then hold your key and talk..." spellcheck="false"></textarea></div>
+      <div class="step" id="st3"><p class="hint" style="margin-top:12px"><b style="color:var(--ink)">3. Hold your key, speak, let go.</b> Your words appear at the cursor.</p></div>
+      <div id="tryPill"><span class="logo"><svg viewBox="0 0 34 34" fill="none" stroke="#0b0a0b" stroke-width="3.6" stroke-linecap="round"><path d="M5 17v0M11 11v12M17 6v22M23 12v10M29 15v4"/></svg></span><span class="bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+      <div id="tryMsg"></div>
+    </div>
+  </section>
 
   <section id="setup">
     <h2>Setup in 2 minutes</h2>
@@ -117,5 +142,34 @@ footer{border-top:1px solid var(--line);padding:22px 0 40px;color:var(--mute);fo
   <a class="btn" href="https://github.com/bennettc1213/voxa/releases/latest/download/Voxa-Windows.zip">Download for Windows</a>
 </div>
 <footer>Voxa · <a href="https://github.com/bennettc1213/voxa">Source on GitHub</a></footer>
+<script>
+(function(){
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+var kb=document.getElementById('keyBtn'),box=document.getElementById('tryBox'),pill=document.getElementById('tryPill'),msg=document.getElementById('tryMsg');
+var s1=document.getElementById('st1'),s2=document.getElementById('st2'),s3=document.getElementById('st3');
+var key=null,binding=false,rec=null,down=false,start=0,pos=0,base='';
+function nice(k){return k===' '?'Space':k.length===1?k.toUpperCase():k}
+if(!SR){msg.textContent='This demo needs Chrome or Edge. The real app works on any Windows PC.';kb.disabled=true;return}
+kb.onclick=function(){binding=true;kb.textContent='Press a key...';kb.className='keybtn wait'};
+function fin(){if(!down)return;down=false;pill.classList.remove('show');try{rec.stop()}catch(e){}}
+document.addEventListener('keydown',function(e){
+  if(binding){e.preventDefault();key=e.code;binding=false;kb.textContent=nice(e.key)+' (bound)';kb.className='keybtn set';s2.classList.add('on');s3.classList.add('on');msg.textContent='Now click in the box and hold '+nice(e.key)+'.';return}
+  if(key&&e.code===key){
+    if(document.activeElement!==box){msg.textContent='Click inside the box first so the cursor is blinking there.';return}
+    e.preventDefault();if(e.repeat||down)return;
+    down=true;start=box.selectionStart;pos=box.selectionEnd;base=box.value;
+    rec=new SR();rec.lang=navigator.language||'en-US';rec.interimResults=true;rec.continuous=true;
+    var final='';
+    rec.onresult=function(ev){var t='';for(var i=0;i<ev.results.length;i++)t+=ev.results[i][0].transcript;final=t;
+      var out=base.slice(0,start)+t+base.slice(pos);box.value=out;var c=start+t.length;box.setSelectionRange(c,c)};
+    rec.onerror=function(ev){msg.textContent=ev.error==='not-allowed'?'Allow the microphone to try it.':'Mic error: '+ev.error;fin()};
+    rec.onend=function(){pill.classList.remove('show');down=false;if(final){var c=start+final.length;box.focus();box.setSelectionRange(c,c)}};
+    try{rec.start();pill.classList.add('show');msg.textContent=''}catch(x){down=false}
+  }
+});
+document.addEventListener('keyup',function(e){if(key&&e.code===key&&down){e.preventDefault();fin()}});
+window.addEventListener('blur',fin);
+})();
+</script>
 </body>
 </html>
