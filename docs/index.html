@@ -27,6 +27,12 @@ h1 em{font-style:normal;color:var(--pink)}
 .sub{color:var(--mute);font-size:clamp(18px,2.6vw,21px);max-width:620px;margin:0 auto 30px}
 .btn{display:inline-block;background:var(--pink);color:#fff;font-weight:700;font-size:19px;text-decoration:none;padding:17px 32px;border-radius:14px;box-shadow:0 0 0 6px rgba(255,46,147,.18)}
 .btn:hover{filter:brightness(1.08)}
+.btn2{display:inline-flex;align-items:center;gap:9px;margin-left:10px;color:var(--ink);font-weight:700;font-size:19px;text-decoration:none;padding:15px 26px;border-radius:14px;border:2px solid #3a2535;background:#111010}
+.btn2:hover{border-color:var(--pink)}
+.btn2 svg{width:22px;height:22px}
+.btn2 small{font-weight:500;color:var(--mute);font-size:14px}
+@media(max-width:560px){.btn2{margin:12px 0 0}}
+
 .note{color:var(--mute);font-size:14px;margin-top:14px}
 .pill{display:inline-flex;align-items:center;gap:12px;margin-top:44px;background:#111010;border:1px solid #3a2535;border-radius:99px;padding:8px 22px 8px 8px}
 .pill .logo{width:42px;height:42px}.pill .logo svg{width:24px;height:24px}
@@ -76,8 +82,8 @@ footer{border-top:1px solid var(--line);padding:22px 0 40px;color:var(--mute);fo
   <header class="hero">
     <h1>Hold a key.<br><em>Speak. Let go.</em></h1>
     <p class="sub">Free voice dictation for Windows. Clean text lands wherever your cursor is, for essays, code, and talking to your AI.</p>
-    <a class="btn" href="https://github.com/bennettc1213/voxa/releases/latest/download/Voxa-Windows.zip">Download for Windows</a>
-    <p class="note">Windows 10 or 11 · about 115 MB · free</p>
+    <a class="btn" href="https://github.com/bennettc1213/voxa/releases/latest/download/Voxa-Windows.zip">Download for Windows</a><a class="btn2" href="https://www.youtube.com/@BencStudio?sub_confirmation=1" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="#ff2e93"><path d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12a31 31 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8zM9.7 15.1V8.9l5.8 3.1-5.8 3.1z"/></svg>Subscribe <small>optional</small></a>
+    <p class="note">Windows 10 or 11 · about 115 MB · free. Subscribing is optional, but it helps me build more free tools.</p>
     <div class="pill" aria-hidden="true"><span class="logo"><svg viewBox="0 0 34 34" fill="none" stroke="#0b0a0b" stroke-width="3.6" stroke-linecap="round"><path d="M5 17v0M11 11v12M17 6v22M23 12v10M29 15v4"/></svg></span><span class="bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
   </header>
 
@@ -139,7 +145,7 @@ footer{border-top:1px solid var(--line);padding:22px 0 40px;color:var(--mute);fo
 <div class="cta">
   <h2>Stop typing everything.</h2>
   <p class="lead">Talk about 3x faster than you type.</p>
-  <a class="btn" href="https://github.com/bennettc1213/voxa/releases/latest/download/Voxa-Windows.zip">Download for Windows</a>
+  <a class="btn" href="https://github.com/bennettc1213/voxa/releases/latest/download/Voxa-Windows.zip">Download for Windows</a><a class="btn2" href="https://www.youtube.com/@BencStudio?sub_confirmation=1" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="#ff2e93"><path d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12a31 31 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8zM9.7 15.1V8.9l5.8 3.1-5.8 3.1z"/></svg>Subscribe <small>optional</small></a>
 </div>
 <footer>Voxa · <a href="https://github.com/bennettc1213/voxa">Source on GitHub</a></footer>
 <script>
