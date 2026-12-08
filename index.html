@@ -23,6 +23,7 @@ button{cursor:pointer;min-height:40px;border-radius:10px;border:1px solid var(--
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 input,select,textarea{font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:9px 12px;width:100%}
 .mute{color:var(--mute)}.small{font-size:14px}
+input[type=checkbox]{accent-color:#ff2e93}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -85,6 +86,9 @@ main{padding:clamp(20px,3vw,40px);max-width:1040px;width:100%}
 .bar i{display:block;height:100%;width:0;background:var(--y);border-radius:6px;transition:width .4s}
 .bar i.hi{background:var(--red)}
 .usage small{color:var(--mute);font-size:12px}
+.ustats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:6px 0}
+.ustats div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.ustats b{display:block;font-size:22px;font-weight:600}.ustats span{font-size:13px;color:var(--mute)}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--y);border-bottom:1px solid var(--line);margin:26px 0}
 .stats div{padding:14px 12px 14px 0}
 .stats b{display:block;font-size:clamp(24px,3vw,32px);font-weight:600;white-space:nowrap}
@@ -226,6 +230,13 @@ code{font-size:13px;background:var(--plane);padding:2px 6px;border-radius:6px;ov
       <label class="tog"><input type="checkbox" id="aiClean">AI clean-up with Claude</label>
       <label class="tog"><input type="checkbox" id="notify">Notify when text is pasted</label>
     </div>
+    <h2>Usage</h2>
+    <div class="usage" id="usageSet" style="grid-column:1/-1;margin:0">
+      <div class="ur"><span>Last hour</span><div class="bar"><i id="shBar"></i></div><em id="shTxt"></em></div>
+      <div class="ur"><span>Last 24 hours</span><div class="bar"><i id="sdBar"></i></div><em id="sdTxt"></em></div>
+      <div class="ustats" id="ustats"></div>
+      <small>Counts audio sent to Groq (free tier: 7,200 s/hour, 28,800 s/day; your plan may differ). The limit is a rolling window, so room frees up as your oldest dictations age out.</small>
+    </div>
     <h2>Desktop access</h2>
     <div class="perm" id="perms"></div>
     <div class="btnrow"><button id="permBtn">Grant access</button><button id="manageBtn">Manage permissions</button><button id="openDir">Open Voxa folder</button><button id="micRef">Refresh microphones</button><button id="testPaste">Test paste in 3s</button></div>
@@ -270,12 +281,14 @@ function weekStart(){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate(
 const LIM={h:7200,d:28800};
 function fmtDur(ms){const m=Math.ceil(ms/60000);return m>=60?Math.floor(m/60)+'h '+(m%60)+'m':m+'m'}
 function renderUsage(){const now=Date.now();st.use=(st.use||[]).filter(u=>u.t>now-864e5);
- for(const [k,w,id] of [['h',36e5,'uh'],['d',864e5,'ud']]){const a=st.use.filter(u=>u.t>now-w);const used=a.reduce((x,u)=>x+u.secs,0);const pct=Math.min(100,used/LIM[k]*100);
+ for(const [k,w,id] of [['h',36e5,'uh'],['d',864e5,'ud'],['h',36e5,'sh'],['d',864e5,'sd']]){const a=st.use.filter(u=>u.t>now-w);const used=a.reduce((x,u)=>x+u.secs,0);const pct=Math.min(100,used/LIM[k]*100);
   const bar=$('#'+id+'Bar');bar.style.width=pct+'%';bar.classList.toggle('hi',pct>=80);
   const fmt=x=>x>=60?(x/60).toFixed(1)+' min':Math.round(x)+' s';
   $('#'+id+'Txt').textContent=fmt(used)+' / '+fmt(LIM[k])+(a.length?' · frees up in '+fmtDur(a[0].t+w-now):'')}}
 setInterval(()=>{try{renderUsage()}catch{}},30000);
-function renderStats(){renderUsage();const ws=weekStart(),wk=st.hist.filter(h=>h.t>=ws);const w=wk.reduce((a,h)=>a+h.words,0);
+function renderStats(){renderUsage();
+ {const d0=new Date();d0.setHours(0,0,0,0);const td=st.hist.filter(h=>h.t>=d0.getTime()),wk=st.hist.filter(h=>h.t>=weekStart());const mins=a=>{const m=a.reduce((x,h)=>x+h.secs,0)/60;return m<10?m.toFixed(1):Math.round(m)};
+  const u=$('#ustats');if(u)u.innerHTML=[[td.length,'dictations today'],[td.reduce((x,h)=>x+h.words,0),'words today'],[mins(td)+' min','talked today'],[wk.reduce((x,h)=>x+h.words,0),'words this week'],[st.hist.reduce((x,h)=>x+h.words,0),'words all time']].map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join('')}const ws=weekStart(),wk=st.hist.filter(h=>h.t>=ws);const w=wk.reduce((a,h)=>a+h.words,0);
  const tw=st.hist.reduce((a,h)=>a+h.rw,0),ts=st.hist.reduce((a,h)=>a+h.secs,0);
  $('#sWords').textContent=w.toLocaleString();$('#sWpm').textContent=ts>3?Math.round(tw/(ts/60)):0;
  const saved=Math.max(0,st.hist.reduce((a,h)=>a+h.words/40-h.secs/60,0));$('#sSaved').textContent=saved>=60?(saved/60).toFixed(1)+'h':Math.round(saved)+'m';
