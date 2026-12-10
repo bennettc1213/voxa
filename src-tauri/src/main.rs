@@ -114,6 +114,8 @@ fn worker(app: AppHandle, rx: Receiver<Msg>) {
                     hold_line(&app, &format!("micerr {e}"))
                 }
             },
+            // Ignored hold during a click recording: don't let it leave the machine on/locked.
+            Some(Act::Start) => m.reset(),
             Some(Act::Stop) if held => {
                 held = false;
                 overlay(&app, false);
