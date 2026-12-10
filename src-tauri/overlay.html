@@ -1,0 +1,22 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>html,body{margin:0;background:transparent;overflow:hidden}canvas{display:block}</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+// Same pill as the Windows overlay (OVERLAY_PS in index.html), fed by Rust "level" events.
+const W=152,H=42,N=9,lv=new Array(N).fill(0),cv=document.getElementById('c'),g=cv.getContext('2d'),dpr=devicePixelRatio||1;
+cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px';g.scale(dpr,dpr);g.lineCap='round';
+function line(x,h,w,c){g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.moveTo(x,21-h);g.lineTo(x,21+h);g.stroke()}
+function draw(){g.clearRect(0,0,W,H);g.fillStyle='#111110';g.beginPath();g.roundRect(0,0,W,H,H/2);g.fill();
+ g.fillStyle='#ff2e93';g.beginPath();g.arc(25,21,13,0,7);g.fill();
+ [4,8,11,7,3].forEach((h,i)=>line(18+i*3.5,h,2.6,'#111110'));
+ lv.forEach((v,i)=>line(58+i*10,2+v*22,5,'#ff2e93'))}
+window.__TAURI__.event.listen('level',e=>{lv.shift();lv.push(+e.payload||0);draw()});
+draw();
+</script>
+</body>
+</html>

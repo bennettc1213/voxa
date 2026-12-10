@@ -5,7 +5,7 @@
   "description": "Hold a key, speak, release. Clean text pastes at your cursor.",
   "main": "main.js",
   "author": "Voxa",
-  "scripts": { "start": "electron .", "dist": "electron-builder --win nsis --x64" },
+  "scripts": { "start": "electron .", "dist": "electron-builder --win nsis --x64", "mac:dev": "tauri dev", "mac:dist": "tauri build --target universal-apple-darwin --bundles dmg && mkdir -p dist && cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/Voxa_*.dmg dist/Voxa-Mac.dmg" },
   "build": {
     "appId": "app.voxa.dictation",
     "productName": "Voxa",
@@ -14,5 +14,5 @@
     "win": { "target": "nsis", "icon": "build/icon.ico", "signAndEditExecutable": false },
     "nsis": { "oneClick": true, "perMachine": false, "runAfterFinish": true, "createDesktopShortcut": true, "createStartMenuShortcut": true }
   },
-  "devDependencies": { "electron": "^33.0.0", "electron-builder": "^25.1.8" }
+  "devDependencies": { "electron": "^33.0.0", "electron-builder": "^25.1.8", "@tauri-apps/cli": "^2.13.0" }
 }
