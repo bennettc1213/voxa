@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Voxa: free voice dictation for Windows</title>
-<meta name="description" content="Hold a key, speak, release. Clean text pastes wherever your cursor is. Free download for Windows.">
-<meta property="og:title" content="Voxa: free voice dictation for Windows">
+<title>Voxa: free voice dictation for Windows and Mac</title>
+<meta name="description" content="Hold a key, speak, release. Clean text pastes wherever your cursor is. Free download for Windows and Mac.">
+<meta property="og:title" content="Voxa: free voice dictation for Windows and Mac">
 <meta property="og:description" content="Hold a key, speak, release. Clean text pastes wherever your cursor is.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>try{var p=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||"";if(/mac/i.test(p)&&navigator.maxTouchPoints<2)document.documentElement.classList.add("mac")}catch(e){}</script>
 <style>
 :root{color-scheme:dark;--bg:#0b0a0b;--ink:#f7f2f5;--mute:#a899a2;--line:#2e2230;--pink:#ff2e93;--card:#181318}
 *{box-sizing:border-box;margin:0}
@@ -31,9 +32,14 @@ h1 em{font-style:normal;color:var(--pink)}
 .btn2:hover{border-color:var(--pink)}
 .btn2 svg{width:22px;height:22px}
 .btn2 small{font-weight:500;color:var(--mute);font-size:14px}
-@media(max-width:560px){.btn2{margin:12px 0 0}}
+@media(max-width:560px){.btn2{margin:12px 0 0}.dl>a{width:100%;max-width:300px;justify-content:center;text-align:center}}
+.dl{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:18px 22px}
+.dl .btn2{margin:0}
+.mac .dl .b-mac{order:-1}
+.btn:focus-visible,.btn2:focus-visible{outline:3px solid #fff;outline-offset:4px}
+.os{display:block;margin-top:6px}.os b{color:var(--ink)}
 
-.note{color:var(--mute);font-size:14px;margin-top:14px}
+.note{color:var(--mute);font-size:14px;margin-top:14px;text-wrap:balance}
 .pill{display:inline-flex;align-items:center;gap:12px;margin-top:44px;background:#111010;border:1px solid #3a2535;border-radius:99px;padding:8px 22px 8px 8px}
 .pill .logo{width:42px;height:42px}.pill .logo svg{width:24px;height:24px}
 .bars{display:flex;align-items:center;gap:5px;height:34px}
@@ -81,9 +87,9 @@ footer{border-top:1px solid var(--line);padding:22px 0 40px;color:var(--mute);fo
 
   <header class="hero">
     <h1>Hold a key.<br><em>Speak. Let go.</em></h1>
-    <p class="sub">Free voice dictation for Windows. Clean text lands wherever your cursor is, for essays, code, and talking to your AI.</p>
-    <a class="btn" href="https://github.com/bennettc1213/voxa/releases/latest/download/Voxa-Windows.zip">Download for Windows</a><a class="btn2" href="https://www.youtube.com/@BencStudio?sub_confirmation=1" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="#ff2e93"><path d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12a31 31 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8zM9.7 15.1V8.9l5.8 3.1-5.8 3.1z"/></svg>Subscribe <small>optional</small></a>
-    <p class="note">Windows 10 or 11 · about 115 MB · free. Subscribing is optional, but it helps me build more free tools.</p>
+    <p class="sub">Free voice dictation for Windows and Mac. Clean text lands wherever your cursor is, for essays, code, and talking to your AI.</p>
+    <div class="dl"><a class="btn" href="https://github.com/bennettc1213/voxa/releases/latest/download/Voxa-Windows.zip">Download for Windows</a><a class="btn b-mac" href="https://github.com/bennettc1213/voxa/releases/latest/download/Voxa-Mac.dmg">Download for Mac</a><a class="btn2" href="https://www.youtube.com/@BencStudio?sub_confirmation=1" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="#ff2e93"><path d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12a31 31 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8zM9.7 15.1V8.9l5.8 3.1-5.8 3.1z"/></svg>Subscribe <small>optional</small></a></div>
+    <p class="note">Windows 10 or 11 · about&nbsp;115&nbsp;MB<br>macOS 11 or later (Apple Silicon &amp; Intel) · about&nbsp;10&nbsp;MB<br>Free. Subscribing is optional, but it helps me build more free tools.</p>
     <div class="pill" aria-hidden="true"><span class="logo"><svg viewBox="0 0 34 34" fill="none" stroke="#0b0a0b" stroke-width="3.6" stroke-linecap="round"><path d="M5 17v0M11 11v12M17 6v22M23 12v10M29 15v4"/></svg></span><span class="bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
   </header>
 
@@ -102,11 +108,12 @@ footer{border-top:1px solid var(--line);padding:22px 0 40px;color:var(--mute);fo
 
   <section id="setup">
     <h2>Setup in 2 minutes</h2>
-    <p class="lead">Four steps. No account needed.</p>
+    <p class="lead">Four steps on Windows, five on Mac. No account needed.</p>
     <ol>
-      <li><b>Unzip and open Voxa.exe.</b><small>Right-click the download, choose Extract All, then open the Voxa folder. If Windows shows a blue warning, click More info, then Run anyway. It shows because the app isn't code-signed.</small></li>
+      <li><b>Install and open Voxa.</b><small><span class="os"><b>Windows:</b> Right-click the zip, choose Extract All, then open Voxa.exe in the Voxa folder. If Windows shows a blue warning, click More info, then Run anyway. It shows because the app isn't code-signed.</span><span class="os"><b>Mac:</b> Open Voxa-Mac.dmg and drag Voxa to Applications. The first open is blocked because the app isn't notarized. Right-click Voxa, choose Open, then Open again. Or go to System Settings, Privacy &amp; Security, and click Open Anyway.</span></small></li>
       <li><b>Paste a free Groq key into Settings.</b><small>Get one at <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>. It powers the transcription.</small></li>
-      <li><b>Pick your talk key.</b><small>Click the Talk key box and press the key you want. That key stops typing while it's bound, so choose one you never use.</small></li>
+      <li><b>Mac only: allow Microphone and Accessibility.</b><small>Click Allow when Voxa asks for the microphone. Then open System Settings, Privacy &amp; Security, Accessibility, and turn on Voxa so it can paste for you.</small></li>
+      <li><b>Pick your talk key.</b><small>Click the Talk key box and press the key you want. That key stops typing while it's bound, so choose one you never use. On Mac the default is Left Control + Left Option held together.</small></li>
       <li><b>Hold the key, speak, release.</b><small>A small pill with live waves shows while you talk. Your text pastes at the blinking cursor in any app.</small></li>
     </ol>
   </section>
@@ -135,17 +142,18 @@ footer{border-top:1px solid var(--line);padding:22px 0 40px;color:var(--mute);fo
     <h2>FAQ</h2>
     <p class="lead">&nbsp;</p>
     <details><summary>Is it really free?</summary><p>Voxa is free. Transcription runs on Groq with your own free key, which has hourly and daily limits. Normal dictation rarely hits them.</p></details>
-    <details><summary>Where does my audio go?</summary><p>Voxa runs on your PC. Audio is sent to Groq only to be transcribed, using your own key.</p></details>
+    <details><summary>Where does my audio go?</summary><p>Voxa runs on your computer. Audio is sent to Groq only to be transcribed, using your own key.</p></details>
     <details><summary>Why does Windows show a warning?</summary><p>The app isn't code-signed yet. Click More info, then Run anyway.</p></details>
-    <details><summary>How do I quit it?</summary><p>Closing the window keeps Voxa running in the system tray. Right-click the tray icon and choose Quit.</p></details>
-    <details><summary>Does it work on Mac?</summary><p>Not yet. Voxa is Windows only for now.</p></details>
+    <details><summary>Why does my Mac say Voxa can't be opened?</summary><p>The app isn't notarized by Apple yet, so macOS blocks the first open from an unidentified developer. Right-click Voxa in Applications, choose Open, then click Open. Or go to System Settings, Privacy &amp; Security, and click Open Anyway.</p></details>
+    <details><summary>How do I quit it?</summary><p>Closing the window keeps Voxa running in the system tray (the menu bar on Mac). Open its icon and choose Quit.</p></details>
+    <details><summary>Does it work on Mac?</summary><p>Yes. Download Voxa-Mac.dmg. It works on macOS 11 or later, Apple Silicon and Intel.</p></details>
   </section>
 </div>
 
 <div class="cta">
   <h2>Stop typing everything.</h2>
   <p class="lead">Talk about 3x faster than you type.</p>
-  <a class="btn" href="https://github.com/bennettc1213/voxa/releases/latest/download/Voxa-Windows.zip">Download for Windows</a><a class="btn2" href="https://www.youtube.com/@BencStudio?sub_confirmation=1" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="#ff2e93"><path d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12a31 31 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8zM9.7 15.1V8.9l5.8 3.1-5.8 3.1z"/></svg>Subscribe <small>optional</small></a>
+  <div class="dl"><a class="btn" href="https://github.com/bennettc1213/voxa/releases/latest/download/Voxa-Windows.zip">Download for Windows</a><a class="btn b-mac" href="https://github.com/bennettc1213/voxa/releases/latest/download/Voxa-Mac.dmg">Download for Mac</a><a class="btn2" href="https://www.youtube.com/@BencStudio?sub_confirmation=1" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="#ff2e93"><path d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12a31 31 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8zM9.7 15.1V8.9l5.8 3.1-5.8 3.1z"/></svg>Subscribe <small>optional</small></a></div>
 </div>
 <footer>Voxa · <a href="https://github.com/bennettc1213/voxa">Source on GitHub</a></footer>
 <script>
@@ -155,7 +163,7 @@ var kb=document.getElementById('keyBtn'),box=document.getElementById('tryBox'),p
 var s1=document.getElementById('st1'),s2=document.getElementById('st2'),s3=document.getElementById('st3');
 var key=null,binding=false,rec=null,down=false,start=0,pos=0,base='';
 function nice(k){return k===' '?'Space':k.length===1?k.toUpperCase():k}
-if(!SR){msg.textContent='This demo needs Chrome or Edge. The real app works on any Windows PC.';kb.disabled=true;return}
+if(!SR){msg.textContent='This demo needs Chrome or Edge. The real app works on Windows and Mac.';kb.disabled=true;return}
 kb.onclick=function(){binding=true;kb.textContent='Press a key...';kb.className='keybtn wait'};
 function fin(){if(!down)return;down=false;pill.classList.remove('show');try{rec.stop()}catch(e){}}
 document.addEventListener('keydown',function(e){
