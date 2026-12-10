@@ -289,13 +289,13 @@ function renderUsage(){const now=Date.now();st.use=(st.use||[]).filter(u=>u.t>no
 setInterval(()=>{try{renderUsage()}catch{}},30000);
 function renderStats(){renderUsage();
  {const d0=new Date();d0.setHours(0,0,0,0);const td=st.hist.filter(h=>h.t>=d0.getTime()),wk=st.hist.filter(h=>h.t>=weekStart());const mins=a=>{const m=a.reduce((x,h)=>x+h.secs,0)/60;return m<10?m.toFixed(1):Math.round(m)};
-  const u=$('#ustats');if(u)u.innerHTML=[[td.length,'dictations today'],[td.reduce((x,h)=>x+h.words,0),'words today'],[mins(td)+' min','talked today'],[wk.reduce((x,h)=>x+h.words,0),'words this week'],[st.hist.reduce((x,h)=>x+h.words,0),'words all time']].map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join('')}const ws=weekStart(),wk=st.hist.filter(h=>h.t>=ws);const w=wk.reduce((a,h)=>a+h.words,0);
+  const u=$('#ustats');if(u)u.innerHTML=[[td.length,'dictations today'],[td.reduce((x,h)=>x+h.words,0),'words today'],[mins(td)+' min','talked today'],[wk.reduce((x,h)=>x+h.words,0),'words this week'],[st.hist.reduce((x,h)=>x+h.words,0),'words all time']].map(([a,b])=>`<div><b>${esc(a)}</b><span>${b}</span></div>`).join('')}const ws=weekStart(),wk=st.hist.filter(h=>h.t>=ws);const w=wk.reduce((a,h)=>a+h.words,0);
  const tw=st.hist.reduce((a,h)=>a+h.rw,0),ts=st.hist.reduce((a,h)=>a+h.secs,0);
  $('#sWords').textContent=w.toLocaleString();$('#sWpm').textContent=ts>3?Math.round(tw/(ts/60)):0;
  const saved=Math.max(0,st.hist.reduce((a,h)=>a+h.words/40-h.secs/60,0));$('#sSaved').textContent=saved>=60?(saved/60).toFixed(1)+'h':Math.round(saved)+'m';
  $('#sCount').textContent=st.hist.length}
 function when(t){const d=new Date(t);return d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+' · '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}
-function entryHTML(h){const m=MODES.find(x=>x.id===h.mode);return `<div class="entry"><p>${esc(h.out)}</p><div class="acts"><button data-copy="${h.t}">Copy</button><button data-del="${h.t}" aria-label="Delete">✕</button></div><div class="meta">${esc(when(h.t))} · ${esc(m?m.n:h.mode)} · ${h.words} words · ${h.secs.toFixed(1)}s</div></div>`}
+function entryHTML(h){const m=MODES.find(x=>x.id===h.mode);return `<div class="entry"><p>${esc(h.out)}</p><div class="acts"><button data-copy="${esc(h.t)}">Copy</button><button data-del="${esc(h.t)}" aria-label="Delete">✕</button></div><div class="meta">${esc(when(h.t))} · ${esc(m?m.n:h.mode)} · ${esc(h.words)} words · ${esc(Number(h.secs).toFixed(1))}s</div></div>`}
 function renderRecent(){const r=st.hist.slice(0,4);$('#recent').innerHTML=r.length?r.map(entryHTML).join(''):'<div class="empty">Nothing yet. Your first dictation shows up here.</div>';renderStats()}
 function renderHist(){const q=$('#q').value.toLowerCase();const r=st.hist.filter(h=>!q||h.out.toLowerCase().includes(q)||h.raw.toLowerCase().includes(q));$('#hist').innerHTML=r.length?r.map(entryHTML).join(''):'<div class="empty">'+(q?'No matches.':'No history yet.')+'</div>'}
 $('#q').oninput=renderHist;
@@ -605,6 +605,8 @@ function onHold(l,out){if(l.startsWith('mic|')){micsTmp.push(l.split('|').slice(
  if(l.startsWith('warn')){log(l);return}if(l==='needperm'){log('waiting for Accessibility permission');toast('Allow Voxa in System Settings → Privacy & Security → Accessibility so your talk key works.');return}
  if(l.startsWith('micerr')){toast('Microphone unavailable: '+l.slice(7));return}if(l==='hookfail'){log('keyboard hook failed: the key will still type');return}
  if(l==='DOWN'){log('key down');if(phase==='idle'){holdSkip=false;phase='rec';t0=performance.now();ui()}else holdSkip=true;return}
+ /* mac only: the hold recording was dropped (watcher reset) or could not be saved */
+ if(l==='cancel'||l.startsWith('recfail')){if(l!=='cancel')toast('Recording failed: '+l.slice(8));if(!holdSkip&&phase==='rec'&&!rec){phase='idle';ui()}holdSkip=false;return}
  if(l==='SAVED'){log('key released');if(holdSkip||phase!=='rec'){holdSkip=false;return}holdProcess(out)}}
 async function holdProcess(out){phase='busy';ui();const t1=performance.now();
  try{const sz=(await D.fs.stat(out)).size,secs=Math.max(0,(sz-44)/32000);log('recorded '+secs.toFixed(1)+'s');
@@ -641,12 +643,13 @@ async function transcribe(wav){const c=st.cfg;let f=wav.path;if(!f){f=dir+'/rec.
   const cmd=`curl -s -S -X POST https://api.groq.com/openai/v1/audio/transcriptions -H "Authorization: Bearer ${c.groqKey}" -F "model=whisper-large-v3-turbo" -F "response_format=text"${lang} -F "prompt=${hint}" -F "file=@${wp(f)}"`;
   const r=await D.childProcess.exec(cmd,{timeout:60000});const out=r.stdout.trim();
   if(r.code!==0||out.startsWith('{"error"'))throw new Error((out||r.stderr).slice(0,200)||'Groq request failed');return out}
- const r=await D.childProcess.exec(c.localCmd.split('{file}').join(wp(f)),{timeout:180000});
+ /* mac: the path reaches the shell as $VOXA_FILE, never spliced into the command text */
+ const r=await D.childProcess.exec(c.localCmd.split('{file}').join(TAURI?'$VOXA_FILE':wp(f)),{timeout:180000,file:f});
  if(r.code!==0&&!r.stdout.trim())throw new Error((r.stderr||'Local command failed').slice(0,200));
  return r.stdout.replace(/\[[\d:.\s\->]+\]/g,'').replace(/\s+/g,' ').trim()}
 
 /* ---------- start / stop ---------- */
-async function toggle(fromClick){if(phase==='busy')return;if(phase==='rec')return stop();return start(fromClick)}
+async function toggle(fromClick){if(phase==='busy')return;if(phase==='rec'){if(TAURI&&!rec)return;/* a hold recording: the key owns it */return stop()}return start(fromClick)}
 async function start(fromClick){const c=st.cfg;
  if(c.engine==='builtin'){if(!dict){toast('Built-in dictation only works inside Claude. Pick another engine in Settings.');return}
   finals='';liveTxt='';const p=dict.start();phase='rec';ui();p.catch(e=>{phase='idle';ui();toast(e?.code==='not_granted'||/not_granted/.test(e)?'Microphone access was declined.':'Could not start dictation.')});return}

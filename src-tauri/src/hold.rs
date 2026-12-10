@@ -127,6 +127,10 @@ impl Machine {
         self.prev = a;
         act
     }
+    /// Drops any hold/lock in progress; keeps the lock setting and the last key state.
+    pub fn reset(&mut self) {
+        *self = Machine { lock: self.lock, prev: self.prev, ..Default::default() };
+    }
     fn fin(&mut self) -> Option<Act> {
         self.on = false;
         self.locked = false;
@@ -184,6 +188,25 @@ mod tests {
         assert_eq!(r, vec![(1000, Act::Start), (1100, Act::Stop), (1300, Act::Start), (601_301, Act::Stop)]);
         // Back to normal hold afterwards.
         assert_eq!(run(&mut m, &[(true, 700_000), (false, 702_000)]), vec![(700_000, Act::Start), (702_000, Act::Stop)]);
+    }
+
+    #[test]
+    fn reset_while_locked_returns_to_plain_hold() {
+        let mut m = Machine { lock: true, ..Default::default() };
+        assert_eq!(run(&mut m, &[(true, 1000), (false, 1100), (true, 1300), (false, 1400)]), vec![(1000, Act::Start), (1100, Act::Stop), (1300, Act::Start)]);
+        m.reset();
+        assert!(m.lock);
+        // No auto-stop for the discarded lock, and the next press starts a fresh hold.
+        assert_eq!(run(&mut m, &[(false, 700_000), (true, 700_100), (false, 702_000)]), vec![(700_100, Act::Start), (702_000, Act::Stop)]);
+    }
+
+    #[test]
+    fn reset_while_key_held_does_not_restart() {
+        let mut m = Machine { lock: true, ..Default::default() };
+        assert_eq!(m.update(true, 1000), Some(Act::Start));
+        m.reset(); // e.g. the mic failed to open
+        assert_eq!(run(&mut m, &[(true, 1033), (true, 1066), (false, 2000)]), vec![]);
+        assert_eq!(run(&mut m, &[(true, 3000), (false, 4000)]), vec![(3000, Act::Start), (4000, Act::Stop)]);
     }
 
     const LCTRL: u16 = 59;

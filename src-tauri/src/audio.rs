@@ -29,6 +29,9 @@ pub fn start(mic: &str) -> Result<Rec, String> {
         .ok_or("no microphone found")?;
     let sc = dev.default_input_config().map_err(|e| e.to_string())?;
     let cfg = sc.config();
+    if cfg.channels == 0 {
+        return Err("microphone reports 0 channels".into());
+    }
     let buf: Buf = Arc::default();
     let stream = match sc.sample_format() {
         cpal::SampleFormat::F32 => build::<f32>(&dev, &cfg, buf.clone()),
@@ -76,22 +79,36 @@ impl Rec {
         drop(_stream);
         let all = std::mem::take(&mut buf.lock().unwrap_or_else(|e| e.into_inner()).0);
         let pcm = resample(&all, rate);
-        std::fs::write(path, wav(&pcm)).map_err(|e| e.to_string())?;
+        crate::write_private(std::path::Path::new(path), &wav(&pcm))?;
         Ok(pcm.len() as f64 / 16000.0)
     }
 }
 
-/// Box-average resample of mono f32 to 16 kHz i16, same as toWav() in index.html.
+/// Resample mono f32 to 16 kHz i16: box average when downsampling (same as toWav() in index.html),
+/// linear interpolation when upsampling (8 kHz Bluetooth mics).
 pub fn resample(all: &[f32], rate: u32) -> Vec<i16> {
     let len = all.len();
+    if len == 0 || rate == 0 {
+        return Vec::new();
+    }
     let ratio = rate as f64 / 16000.0;
     let n = (len as f64 / ratio) as usize;
+    let pcm = |s: f64| (s.clamp(-1.0, 1.0) * 32767.0) as i16;
+    if rate < 16000 {
+        return (0..n)
+            .map(|i| {
+                let x = i as f64 * ratio;
+                let (a, f) = (x as usize, x.fract());
+                let b = (a + 1).min(len - 1);
+                pcm(all[a] as f64 * (1.0 - f) + all[b] as f64 * f)
+            })
+            .collect();
+    }
     (0..n)
         .map(|i| {
             let a = (i as f64 * ratio) as usize;
             let z = len.min(((i + 1) as f64 * ratio) as usize);
-            let s = all[a..z].iter().map(|&x| x as f64).sum::<f64>() / (z - a).max(1) as f64;
-            (s.clamp(-1.0, 1.0) * 32767.0) as i16
+            pcm(all[a..z].iter().map(|&x| x as f64).sum::<f64>() / (z - a).max(1) as f64)
         })
         .collect()
 }
@@ -134,6 +151,22 @@ mod tests {
         assert_eq!(resample(&vec![0.0; 44100], 44100).len(), 16000);
         assert_eq!(resample(&[0.5, -0.5], 16000), vec![16383, -16383]);
         assert!(resample(&[], 48000).is_empty());
+    }
+
+    #[test]
+    fn resample_8k_upsamples_without_gaps() {
+        let out = resample(&vec![0.5; 100], 8000);
+        assert_eq!(out.len(), 200);
+        assert!(out.iter().all(|&s| s == 16383), "{out:?}");
+    }
+
+    #[test]
+    fn resample_edge_inputs() {
+        assert!(resample(&[], 8000).is_empty());
+        assert!(resample(&[0.5], 0).is_empty());
+        assert_eq!(resample(&[0.5], 8000), vec![16383, 16383]);
+        assert_eq!(resample(&[0.5], 16000), vec![16383]);
+        assert!(resample(&[0.5], 48000).is_empty());
     }
 
     #[test]

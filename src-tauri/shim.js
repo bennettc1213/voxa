@@ -7,11 +7,10 @@
       readFile: p => inv('read_text', { path: p }),
       writeFile: (p, d) => inv('write_text', { path: p, data: String(d) }).then(ok),
       stat: p => inv('stat_size', { path: p }).then(size => ({ size })),
-      mkdir: p => inv('mkdir', { path: p }).then(ok),
-      rm: p => inv('rm', { path: p }).then(ok)
+      mkdir: p => inv('mkdir', { path: p }).then(ok)
     },
     childProcess: {
-      exec: (cmd, o) => inv('exec', { cmd, timeoutMs: (o && o.timeout) || 60000 }).then(([stdout, stderr, code]) => ({ stdout, stderr, code }))
+      exec: (cmd, o) => inv('exec', { cmd, timeoutMs: (o && o.timeout) || 60000, file: (o && o.file) || null }).then(([stdout, stderr, code]) => ({ stdout, stderr, code }))
     },
     os: { platform: async () => 'darwin', homedir: () => window.__TAURI__.path.homeDir() },
     shell: { openPath: p => inv('open_path', { path: p }).then(ok) },

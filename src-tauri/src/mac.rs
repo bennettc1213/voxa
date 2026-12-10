@@ -5,7 +5,7 @@ use crate::hold::{Ev, Keys};
 use objc2_app_kit::{NSPasteboard, NSPasteboardTypeString, NSWindow, NSWindowCollectionBehavior};
 use objc2_foundation::NSString;
 use std::ffi::c_void;
-use std::ptr::null_mut;
+use std::ptr::{addr_of, null_mut};
 use std::sync::atomic::{AtomicBool, AtomicPtr, Ordering::SeqCst};
 use std::sync::{LazyLock, Mutex, MutexGuard, OnceLock};
 use std::time::Duration;
@@ -23,9 +23,19 @@ extern "C" {
     fn CGEventSetFlags(ev: Ref, flags: u64);
     fn CGEventCreateKeyboardEvent(src: Ref, kc: u16, down: bool) -> Ref;
     fn CGEventPost(tap: u32, ev: Ref);
-    fn AXIsProcessTrusted() -> bool;
-    fn AXIsProcessTrustedWithOptions(opts: Ref) -> bool;
+    fn AXIsProcessTrusted() -> u8;
+    fn AXIsProcessTrustedWithOptions(opts: Ref) -> u8;
     static kAXTrustedCheckOptionPrompt: Ref;
+}
+
+/// Opaque, correctly sized CFDictionary{Key,Value}CallBacks: version + 5 / 4 function pointers.
+#[repr(C)]
+struct KeyCallBacks([usize; 6]);
+#[repr(C)]
+struct ValueCallBacks([usize; 5]);
+
+fn trusted() -> bool {
+    unsafe { AXIsProcessTrusted() != 0 }
 }
 
 #[link(name = "CoreFoundation", kind = "framework")]
@@ -34,12 +44,12 @@ extern "C" {
     fn CFRunLoopGetCurrent() -> Ref;
     fn CFRunLoopAddSource(rl: Ref, src: Ref, mode: Ref);
     fn CFRunLoopRun();
-    fn CFDictionaryCreate(alloc: Ref, k: *const Ref, v: *const Ref, n: isize, kcb: *const u8, vcb: *const u8) -> Ref;
+    fn CFDictionaryCreate(alloc: Ref, k: *const Ref, v: *const Ref, n: isize, kcb: *const KeyCallBacks, vcb: *const ValueCallBacks) -> Ref;
     fn CFRelease(r: Ref);
     static kCFRunLoopCommonModes: Ref;
     static kCFBooleanTrue: Ref;
-    static kCFTypeDictionaryKeyCallBacks: u8;
-    static kCFTypeDictionaryValueCallBacks: u8;
+    static kCFTypeDictionaryKeyCallBacks: KeyCallBacks;
+    static kCFTypeDictionaryValueCallBacks: ValueCallBacks;
 }
 
 /// "VOXA": marks our own synthetic events so the tap ignores them.
@@ -110,12 +120,14 @@ extern "C" fn tap_cb(_proxy: Ref, ty: u32, ev: Ref, _info: Ref) -> Ref {
 pub fn start_tap(status: impl Fn(&str) + Send + 'static) {
     std::thread::spawn(move || unsafe {
         let (k, v) = ([kAXTrustedCheckOptionPrompt], [kCFBooleanTrue]);
-        let opts = CFDictionaryCreate(null_mut(), k.as_ptr(), v.as_ptr(), 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
-        AXIsProcessTrustedWithOptions(opts);
-        CFRelease(opts);
+        let opts = CFDictionaryCreate(null_mut(), k.as_ptr(), v.as_ptr(), 1, addr_of!(kCFTypeDictionaryKeyCallBacks), addr_of!(kCFTypeDictionaryValueCallBacks));
+        if !opts.is_null() {
+            AXIsProcessTrustedWithOptions(opts);
+            CFRelease(opts);
+        }
         let mut warned = false;
         let tap = loop {
-            if AXIsProcessTrusted() {
+            if trusted() {
                 let t = CGEventTapCreate(1, 0, 0, (1 << 10) | (1 << 11) | (1 << 12), tap_cb, null_mut());
                 if !t.is_null() {
                     break t;
@@ -127,10 +139,16 @@ pub fn start_tap(status: impl Fn(&str) + Send + 'static) {
             }
             std::thread::sleep(Duration::from_secs(2));
         };
+        let src = CFMachPortCreateRunLoopSource(null_mut(), tap, 0);
+        if src.is_null() {
+            CGEventTapEnable(tap, false);
+            CFRelease(tap);
+            status("hookfail");
+            return;
+        }
         TAP.store(tap, SeqCst);
         TAP_OK.store(true, SeqCst);
         status("ready");
-        let src = CFMachPortCreateRunLoopSource(null_mut(), tap, 0);
         CFRunLoopAddSource(CFRunLoopGetCurrent(), src, kCFRunLoopCommonModes);
         CGEventTapEnable(tap, true);
         CFRunLoopRun();
@@ -154,13 +172,16 @@ fn post(kc: u16, flags: u64) {
 
 pub fn paste(text: &str) -> Result<(), String> {
     // Without Accessibility the Cmd+V below is silently dropped.
-    if !unsafe { AXIsProcessTrusted() } {
+    if !trusted() {
         return Err("allow Voxa in System Settings > Privacy & Security > Accessibility".into());
     }
-    unsafe {
+    let ok = unsafe {
         let pb = NSPasteboard::generalPasteboard();
         pb.clearContents();
-        pb.setString_forType(&NSString::from_str(text), NSPasteboardTypeString);
+        pb.setString_forType(&NSString::from_str(text), NSPasteboardTypeString)
+    };
+    if !ok {
+        return Err("could not put the text on the clipboard".into());
     }
     std::thread::sleep(Duration::from_millis(30));
     post(9, CMD);
@@ -173,6 +194,10 @@ pub fn press_enter() {
 
 /// Copies the current selection with Cmd+C and returns it ("" when nothing is selected).
 pub fn grab_selection() -> String {
+    // Without Accessibility Cmd+C is dropped and we'd only wipe the user's clipboard.
+    if !trusted() {
+        return String::new();
+    }
     let pb = NSPasteboard::generalPasteboard();
     pb.clearContents();
     post(8, CMD);
@@ -182,7 +207,7 @@ pub fn grab_selection() -> String {
 
 /// Overlay: every space and over fullscreen apps, status-bar level, click-through. Main thread only.
 pub fn overlay_setup(ns_window: *mut c_void) {
-    let w = unsafe { &*(ns_window as *const NSWindow) };
+    let Some(w) = (unsafe { (ns_window as *const NSWindow).as_ref() }) else { return };
     w.setCollectionBehavior(
         NSWindowCollectionBehavior::CanJoinAllSpaces
             | NSWindowCollectionBehavior::FullScreenAuxiliary
@@ -195,7 +220,7 @@ pub fn overlay_setup(ns_window: *mut c_void) {
 
 /// Shows without activating Voxa, so the paste still lands in the app the user is in. Main thread only.
 pub fn overlay_show(ns_window: *mut c_void, show: bool) {
-    let w = unsafe { &*(ns_window as *const NSWindow) };
+    let Some(w) = (unsafe { (ns_window as *const NSWindow).as_ref() }) else { return };
     if show {
         w.orderFrontRegardless()
     } else {
