@@ -260,8 +260,9 @@ const MODES=[
  {id:'custom',n:'Custom',d:'Your own instructions, below.',p:''},
  {id:'raw',n:'Raw',d:'Exactly what the engine heard. No AI.',p:''}];
 const isWin=()=>plat==='win32';
+const TAURI=window.__TAURI__; /* macOS app (src-tauri); undefined in the Windows Electron app */
 let D=null,sample=null,dict=null,plat='',home='',dir='',full=false,engineOk=false,regKey='';
-let st={cfg:{engine:'groq',groqKey:'',localCmd:'whisper-cli -m "%USERPROFILE%\\whisper\\ggml-base.en.bin" -f "{file}" -nt -np',hotkey:'CmdOrCtrl+Shift+Space',holdKeys:['ControlLeft','AltLeft'],mic:'',mode:'clean',autoPaste:true,aiClean:true,notify:false,custom:'Write like a confident founder: short sentences, no fluff.',wake:'Voxa',lang:'en',hands:true},hist:[],dict:[{from:'claude code',to:'Claude Code'},{from:'n eight n',to:'n8n'},{from:'go high level',to:'GoHighLevel'}],snips:[{trigger:'my booking link',text:'You can grab a time that works for you here: https://cal.com/your-link'}]};
+let st={cfg:{engine:'groq',groqKey:'',localCmd:TAURI?'whisper-cli -m "$HOME/whisper/ggml-base.en.bin" -f "{file}" -nt -np':'whisper-cli -m "%USERPROFILE%\\whisper\\ggml-base.en.bin" -f "{file}" -nt -np',hotkey:'CmdOrCtrl+Shift+Space',holdKeys:['ControlLeft','AltLeft'],mic:'',mode:'clean',autoPaste:true,aiClean:true,notify:false,custom:'Write like a confident founder: short sentences, no fluff.',wake:'Voxa',lang:'en',hands:true},hist:[],dict:[{from:'claude code',to:'Claude Code'},{from:'n eight n',to:'n8n'},{from:'go high level',to:'GoHighLevel'}],snips:[{trigger:'my booking link',text:'You can grab a time that works for you here: https://cal.com/your-link'}]};
 let phase='idle',t0=0,rec=null,liveTxt='',finals='';
 
 /* ---------- storage ---------- */
@@ -288,13 +289,13 @@ function renderUsage(){const now=Date.now();st.use=(st.use||[]).filter(u=>u.t>no
 setInterval(()=>{try{renderUsage()}catch{}},30000);
 function renderStats(){renderUsage();
  {const d0=new Date();d0.setHours(0,0,0,0);const td=st.hist.filter(h=>h.t>=d0.getTime()),wk=st.hist.filter(h=>h.t>=weekStart());const mins=a=>{const m=a.reduce((x,h)=>x+h.secs,0)/60;return m<10?m.toFixed(1):Math.round(m)};
-  const u=$('#ustats');if(u)u.innerHTML=[[td.length,'dictations today'],[td.reduce((x,h)=>x+h.words,0),'words today'],[mins(td)+' min','talked today'],[wk.reduce((x,h)=>x+h.words,0),'words this week'],[st.hist.reduce((x,h)=>x+h.words,0),'words all time']].map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join('')}const ws=weekStart(),wk=st.hist.filter(h=>h.t>=ws);const w=wk.reduce((a,h)=>a+h.words,0);
+  const u=$('#ustats');if(u)u.innerHTML=[[td.length,'dictations today'],[td.reduce((x,h)=>x+h.words,0),'words today'],[mins(td)+' min','talked today'],[wk.reduce((x,h)=>x+h.words,0),'words this week'],[st.hist.reduce((x,h)=>x+h.words,0),'words all time']].map(([a,b])=>`<div><b>${esc(a)}</b><span>${b}</span></div>`).join('')}const ws=weekStart(),wk=st.hist.filter(h=>h.t>=ws);const w=wk.reduce((a,h)=>a+h.words,0);
  const tw=st.hist.reduce((a,h)=>a+h.rw,0),ts=st.hist.reduce((a,h)=>a+h.secs,0);
  $('#sWords').textContent=w.toLocaleString();$('#sWpm').textContent=ts>3?Math.round(tw/(ts/60)):0;
  const saved=Math.max(0,st.hist.reduce((a,h)=>a+h.words/40-h.secs/60,0));$('#sSaved').textContent=saved>=60?(saved/60).toFixed(1)+'h':Math.round(saved)+'m';
  $('#sCount').textContent=st.hist.length}
 function when(t){const d=new Date(t);return d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+' · '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}
-function entryHTML(h){const m=MODES.find(x=>x.id===h.mode);return `<div class="entry"><p>${esc(h.out)}</p><div class="acts"><button data-copy="${h.t}">Copy</button><button data-del="${h.t}" aria-label="Delete">✕</button></div><div class="meta">${esc(when(h.t))} · ${esc(m?m.n:h.mode)} · ${h.words} words · ${h.secs.toFixed(1)}s</div></div>`}
+function entryHTML(h){const m=MODES.find(x=>x.id===h.mode);return `<div class="entry"><p>${esc(h.out)}</p><div class="acts"><button data-copy="${esc(h.t)}">Copy</button><button data-del="${esc(h.t)}" aria-label="Delete">✕</button></div><div class="meta">${esc(when(h.t))} · ${esc(m?m.n:h.mode)} · ${esc(h.words)} words · ${esc(Number(h.secs).toFixed(1))}s</div></div>`}
 function renderRecent(){const r=st.hist.slice(0,4);$('#recent').innerHTML=r.length?r.map(entryHTML).join(''):'<div class="empty">Nothing yet. Your first dictation shows up here.</div>';renderStats()}
 function renderHist(){const q=$('#q').value.toLowerCase();const r=st.hist.filter(h=>!q||h.out.toLowerCase().includes(q)||h.raw.toLowerCase().includes(q));$('#hist').innerHTML=r.length?r.map(entryHTML).join(''):'<div class="empty">'+(q?'No matches.':'No history yet.')+'</div>'}
 $('#q').oninput=renderHist;
@@ -328,7 +329,7 @@ function status(){const c=st.cfg;let ok=false,lbl='';
  else if(c.engine==='groq'){ok=/^[A-Za-z0-9_\-]{20,}$/.test(c.groqKey);lbl=ok?'Groq Whisper':'Add a Groq key'}
  else{ok=!!c.localCmd;lbl='Local Whisper'}
  engineOk=ok;$('#engDot').classList.toggle('on',ok);$('#engLbl').textContent=lbl;
- $('#keyLbl').textContent=watcher?(wReady?'Hold '+st.cfg.holdKeys.map(keyName).join(' + '):'Starting key listener…'):full&&isWin()?'Key listener not running':regKey?'Hotkey '+regKey.replace('CmdOrCtrl',isWin()?'Ctrl':'Cmd'):'';
+ $('#keyLbl').textContent=watcher?(wReady?'Hold '+st.cfg.holdKeys.map(keyName).join(' + '):'Starting key listener…'):full&&(isWin()||TAURI)?'Key listener not running':regKey?'Hotkey '+regKey.replace('CmdOrCtrl',isWin()?'Ctrl':'Cmd'):'';
  banner()}
 function banner(){const b=$('#banner'),c=st.cfg;let h='';
  if(!D?.fs&&c.engine!=='builtin'){h=`<div class="banner"><p><b>Voxa lives on your desktop.</b> Install it as an app so it can listen from any program and paste where your cursor is. Until then you can try it here with Claude's built-in dictation.</p><button id="bInstall">Install as app</button><button id="bTry" style="background:none;color:inherit">Try it here</button></div>`}
@@ -567,20 +568,29 @@ async function startOverlay(){if(!full||!isWin())return;try{if(overlay){const o=
 const VK={ControlLeft:0xA2,ControlRight:0xA3,AltLeft:0xA4,AltRight:0xA5,ShiftLeft:0xA0,ShiftRight:0xA1,MetaLeft:0x5B,MetaRight:0x5C,Space:0x20,CapsLock:0x14,Tab:9,Enter:13,NumpadEnter:13,Backspace:8,Delete:0x2E,Insert:0x2D,Home:0x24,End:0x23,PageUp:0x21,PageDown:0x22,ArrowLeft:0x25,ArrowUp:0x26,ArrowRight:0x27,ArrowDown:0x28,ScrollLock:0x91,Pause:0x13,NumLock:0x90,ContextMenu:0x5D,Semicolon:0xBA,Equal:0xBB,Comma:0xBC,Minus:0xBD,Period:0xBE,Slash:0xBF,Backquote:0xC0,BracketLeft:0xDB,Backslash:0xDC,BracketRight:0xDD,Quote:0xDE,NumpadMultiply:0x6A,NumpadAdd:0x6B,NumpadSubtract:0x6D,NumpadDecimal:0x6E,NumpadDivide:0x6F};
 function vkOf(c){if(VK[c])return VK[c];let m;if(m=/^F(\d+)$/.exec(c))return 0x6F+ +m[1];if(m=/^Key([A-Z])$/.exec(c))return m[1].charCodeAt(0);if(m=/^Digit(\d)$/.exec(c))return 0x30+ +m[1];if(m=/^Numpad(\d)$/.exec(c))return 0x60+ +m[1];return 0}
 const KN={BracketLeft:'[',BracketRight:']',Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/',Backslash:'\\',Minus:'-',Equal:'=',Backquote:'`'};
-function keyName(c){const m=/^(Control|Alt|Shift|Meta)(Left|Right)$/.exec(c);if(m)return m[2]+' '+(m[1]==='Meta'?'Win':m[1]==='Control'?'Ctrl':m[1]);return KN[c]||c.replace(/^(Key|Digit)/,'')}
+function keyName(c){const m=/^(Control|Alt|Shift|Meta)(Left|Right)$/.exec(c);if(m)return m[2]+' '+(m[1]==='Meta'?(TAURI?'Cmd':'Win'):m[1]==='Control'?'Ctrl':m[1]==='Alt'&&TAURI?'Option':m[1]);return KN[c]||c.replace(/^(Key|Digit)/,'')}
 function showKey(){const b=$('#keyCap');if(b)b.textContent=st.cfg.holdKeys.map(keyName).join(' + ')}
+/* mac virtual keycodes, index = keycode ('-' = no e.code, or Escape/CapsLock which can't be talk keys) */
+const MK={};'KeyA KeyS KeyD KeyF KeyH KeyG KeyZ KeyX KeyC KeyV IntlBackslash KeyB KeyQ KeyW KeyE KeyR KeyY KeyT Digit1 Digit2 Digit3 Digit4 Digit6 Digit5 Equal Digit9 Digit7 Minus Digit8 Digit0 BracketRight KeyO KeyU BracketLeft KeyI KeyP Enter KeyL KeyJ Quote KeyK Semicolon Backslash Comma Slash KeyN KeyM Period Tab Space Backquote Backspace - - MetaRight MetaLeft ShiftLeft - AltLeft ControlLeft ShiftRight AltRight ControlRight - F17 NumpadDecimal - NumpadMultiply - NumpadAdd - NumLock - - - NumpadDivide NumpadEnter - NumpadSubtract F18 F19 NumpadEqual Numpad0 Numpad1 Numpad2 Numpad3 Numpad4 Numpad5 Numpad6 Numpad7 F20 Numpad8 Numpad9 - - - F5 F6 F7 F3 F8 F9 - F11 - F13 F16 F14 - F10 - F12 - F15 Insert Home PageUp Delete F4 End F2 PageDown F1 ArrowLeft ArrowRight ArrowDown ArrowUp'.split(' ').forEach((c,i)=>{if(c!=='-')MK[c]=i});
 const isModCode=c=>/^(Control|Alt|Shift|Meta)(Left|Right)$/.test(c);
 $('#keyCap').onclick=()=>{const w=watcher;watcher=null;wReady=false;try{w&&w.kill()}catch{}
  const b=$('#keyCap'),down=new Set();b.textContent='Press your key now…';b.focus();let done=false;
  const end=ok=>{if(done)return;done=true;removeEventListener('keydown',onD,true);removeEventListener('keyup',onU,true);
-  if(ok){const ks=[...down].filter(vkOf).slice(0,3);if(ks.length){st.cfg.holdKeys=ks;save();log('talk key set to '+ks.join(' + '))}else toast("That key can't be used. Try another.")}
+  if(ok){const ks=[...down].filter(c=>TAURI?MK[c]!==undefined:vkOf(c)).slice(0,3);if(ks.length){st.cfg.holdKeys=ks;save();log('talk key set to '+ks.join(' + '))}else toast("That key can't be used. Try another.")}
   startWatcher();showKey();status()};
  const onD=e=>{e.preventDefault();e.stopPropagation();if(e.repeat)return;if(e.code==='Escape'){down.clear();return end(false)}
   down.add(e.code);b.textContent=[...down].map(keyName).join(' + ');if(!isModCode(e.code))setTimeout(()=>end(true),120)};
  const onU=e=>{e.preventDefault();e.stopPropagation();if(down.size&&[...down].every(isModCode))end(true)};
  addEventListener('keydown',onD,true);addEventListener('keyup',onU,true)};
 let watcher=null,holdSkip=false,wReady=false,wErr='';
-async function startWatcher(){if(!full||!isWin())return;try{if(watcher)await watcher.kill()}catch{}watcher=null;
+let unHold=null;
+async function macWatcher(){if(!full)return;try{if(watcher)await watcher.kill()}catch{}watcher=null;
+ const ks=st.cfg.holdKeys.map(c=>MK[c]).filter(k=>k!==undefined);if(!ks.length)return;const out=dir+'/hold.wav';micsTmp=[];wReady=false;
+ if(!unHold)unHold=await TAURI.event.listen('hold',e=>onHold(e.payload,dir+'/hold.wav'));
+ watcher={kill:()=>TAURI.core.invoke('hold_stop'),stdin:{write:()=>TAURI.core.invoke('press_enter')}};
+ try{await TAURI.core.invoke('hold_start',{keys:ks,mic:st.cfg.mic||'',lock:st.cfg.hands!==false,out});log('starting key watcher for '+st.cfg.holdKeys.join('+'))}
+ catch(e){watcher=null;log('key watcher failed: '+e)}status()}
+async function startWatcher(){if(TAURI)return macWatcher();if(!full||!isWin())return;try{if(watcher)await watcher.kill()}catch{}watcher=null;
  const vks=st.cfg.holdKeys.map(vkOf).filter(Boolean);if(!vks.length)return;
  try{await D.fs.writeFile(dir+'/hold.ps1',HOLD_PS,'utf8')}catch(e){return log('cannot write hold.ps1: '+e.message)}
  const out=wp(dir+'/hold.wav'),p=D.childProcess.spawn('powershell',['-NoProfile','-ExecutionPolicy','Bypass','-File',wp(dir+'/hold.ps1'),'-Keys',vks.join(','),'-Out',out,'-Flag',wp(dir+'/state.flag'),'-Mic',st.cfg.mic||'default','-Lock',st.cfg.hands===false?'0':'1']);watcher=p;micsTmp=[];wReady=false;wErr='';let buf='';
@@ -592,8 +602,11 @@ function renderMics(){const sel=$('#micSel');if(!sel)return;const cur=st.cfg.mic
 function onHold(l,out){if(l.startsWith('mic|')){micsTmp.push(l.split('|').slice(2).join('|'));return}
  if(l==='ready'){mics=micsTmp;renderMics();wReady=true;status();log('key watcher ready, '+mics.length+' microphones');return}
  if(l==='pasted'||l.startsWith('pasteerr')){if(pendingPaste){pendingPaste(l);pendingPaste=null}return}
- if(l.startsWith('warn')){log(l);return}if(l==='hookfail'){log('keyboard hook failed: the key will still type');return}
+ if(l.startsWith('warn')){log(l);return}if(l==='needperm'){log('waiting for Accessibility permission');toast('Allow Voxa in System Settings → Privacy & Security → Accessibility so your talk key works.');return}
+ if(l.startsWith('micerr')){toast('Microphone unavailable: '+l.slice(7));return}if(l==='hookfail'){log('keyboard hook failed: the key will still type');return}
  if(l==='DOWN'){log('key down');if(phase==='idle'){holdSkip=false;phase='rec';t0=performance.now();ui()}else holdSkip=true;return}
+ /* mac only: the hold recording was dropped (watcher reset) or could not be saved */
+ if(l==='cancel'||l.startsWith('recfail')){if(l!=='cancel')toast('Recording failed: '+l.slice(8));if(!holdSkip&&phase==='rec'&&!rec){phase='idle';ui()}holdSkip=false;return}
  if(l==='SAVED'){log('key released');if(holdSkip||phase!=='rec'){holdSkip=false;return}holdProcess(out)}}
 async function holdProcess(out){phase='busy';ui();const t1=performance.now();
  try{const sz=(await D.fs.stat(out)).size,secs=Math.max(0,(sz-44)/32000);log('recorded '+secs.toFixed(1)+'s');
@@ -609,7 +622,8 @@ async function nativeMic(){const sp=dir+'/rec.ps1',out=wp(dir+'/native.wav');awa
  for(let i=0;i<40&&!seen.includes('recording');i++){await new Promise(r=>setTimeout(r,100));if(err)break}
  if(!seen.includes('recording'))throw new Error(err.slice(0,160)||'Windows recorder did not start');
  return {stop:async()=>{await p.stdin.write('\n');await Promise.race([done,bad]);const bytes=await D.fs.readFile(out);return {bytes,secs:Math.max(0,(bytes.length-44)/32000)}}}}
-async function micStart(){try{return await webMic()}catch(e){if(isWin()&&full){return await nativeMic()}throw e}}
+async function micStart(){if(TAURI){await TAURI.core.invoke('rec_start');return {stop:async()=>{const path=dir+'/rec.wav';return {path,secs:await TAURI.core.invoke('rec_stop',{path})}}}}
+ try{return await webMic()}catch(e){if(isWin()&&full){return await nativeMic()}throw e}}
 async function webMic(){const s=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}});
  const ac=new AudioContext();const src=ac.createMediaStreamSource(s);const sp=ac.createScriptProcessor(4096,1,1);const buf=[];
  sp.onaudioprocess=e=>buf.push(new Float32Array(e.inputBuffer.getChannelData(0)));
@@ -624,16 +638,18 @@ function toWav(chunks,rate){const len=chunks.reduce((a,c)=>a+c.length,0),all=new
 const wp=p=>isWin()?p.replace(/\//g,'\\'):p;
 async function transcribe(wav){const c=st.cfg;let f=wav.path;if(!f){f=dir+'/rec.wav';await D.fs.writeFile(f,wav.bytes)}
  if(c.engine==='groq'){const hint=st.dict.map(d=>d.to).join(', ').replace(/[^\w ,.\-]/g,'').slice(0,400);
+  if(TAURI){const out=(await TAURI.core.invoke('transcribe',{path:f,key:c.groqKey,lang:c.lang!=='auto'?c.lang:'',prompt:hint})).trim();if(out.startsWith('{"error"'))throw new Error(out.slice(0,200));return out}
   const lang=c.lang!=='auto'?` -F "language=${c.lang}"`:'';
   const cmd=`curl -s -S -X POST https://api.groq.com/openai/v1/audio/transcriptions -H "Authorization: Bearer ${c.groqKey}" -F "model=whisper-large-v3-turbo" -F "response_format=text"${lang} -F "prompt=${hint}" -F "file=@${wp(f)}"`;
   const r=await D.childProcess.exec(cmd,{timeout:60000});const out=r.stdout.trim();
   if(r.code!==0||out.startsWith('{"error"'))throw new Error((out||r.stderr).slice(0,200)||'Groq request failed');return out}
- const r=await D.childProcess.exec(c.localCmd.split('{file}').join(wp(f)),{timeout:180000});
+ /* mac: the path reaches the shell as $VOXA_FILE, never spliced into the command text */
+ const r=await D.childProcess.exec(c.localCmd.split('{file}').join(TAURI?'$VOXA_FILE':wp(f)),{timeout:180000,file:f});
  if(r.code!==0&&!r.stdout.trim())throw new Error((r.stderr||'Local command failed').slice(0,200));
  return r.stdout.replace(/\[[\d:.\s\->]+\]/g,'').replace(/\s+/g,' ').trim()}
 
 /* ---------- start / stop ---------- */
-async function toggle(fromClick){if(phase==='busy')return;if(phase==='rec')return stop();return start(fromClick)}
+async function toggle(fromClick){if(phase==='busy')return;if(phase==='rec'){if(TAURI&&!rec)return;/* a hold recording: the key owns it */return stop()}return start(fromClick)}
 async function start(fromClick){const c=st.cfg;
  if(c.engine==='builtin'){if(!dict){toast('Built-in dictation only works inside Claude. Pick another engine in Settings.');return}
   finals='';liveTxt='';const p=dict.start();phase='rec';ui();p.catch(e=>{phase='idle';ui();toast(e?.code==='not_granted'||/not_granted/.test(e)?'Microphone access was declined.':'Could not start dictation.')});return}
@@ -655,14 +671,14 @@ function basic(s){s=s.replace(FILL,'').replace(/\s+([,.!?])/g,'$1').replace(/\s{
 const fails={};
 async function groqChat(prompt,big){const c=st.cfg,model=big?'openai/gpt-oss-120b':'openai/gpt-oss-20b';
  if(c.engine!=='groq'||!full||!/^[A-Za-z0-9_\-]{20,}$/.test(c.groqKey)||(fails[model]||0)>=2)return null;
- const f=dir+'/chat.json';await D.fs.writeFile(f,JSON.stringify({model,temperature:0.2,reasoning_effort:'low',max_completion_tokens:2000,messages:[{role:'user',content:prompt}]}),'utf8');
- const r=await D.childProcess.exec(`curl -s -S -X POST https://api.groq.com/openai/v1/chat/completions -H "Authorization: Bearer ${c.groqKey}" -H "Content-Type: application/json" --data-binary "@${wp(f)}"`,{timeout:25000});
+ const f=dir+'/chat.json',body=JSON.stringify({model,temperature:0.2,reasoning_effort:'low',max_completion_tokens:2000,messages:[{role:'user',content:prompt}]});
+ const r=TAURI?{stdout:await TAURI.core.invoke('groq_chat',{key:c.groqKey,body})}:(await D.fs.writeFile(f,body,'utf8'),await D.childProcess.exec(`curl -s -S -X POST https://api.groq.com/openai/v1/chat/completions -H "Authorization: Bearer ${c.groqKey}" -H "Content-Type: application/json" --data-binary "@${wp(f)}"`,{timeout:25000}));
  let j;try{j=JSON.parse(r.stdout)}catch{fails[model]=(fails[model]||0)+1;throw new Error('bad reply from Groq')}
  const t=j.choices?.[0]?.message?.content;if(!t){fails[model]=(fails[model]||0)+1;throw new Error(j.error?.message||'empty reply')}
  return t.trim()}
 async function ai(prompt,big){try{const t=await groqChat(prompt,big);if(t)return t}catch(e){log('fast cleanup failed: '+e.message)}
  if(!sample)return null;try{const r=await sample(prompt,{modelTier:'quick'});return r.text.trim()}catch(e){if(e?.code==='not_granted')sample=null;console.warn(e);return null}}
-async function grabSelection(){if(!full)return '';try{let cmd;
+async function grabSelection(){if(!full)return '';try{if(TAURI)return (await TAURI.core.invoke('grab_selection')).trim();let cmd;
  if(isWin())cmd=`powershell -NoProfile -STA -Command "Set-Clipboard -Value ' ';Add-Type -AssemblyName System.Windows.Forms;[System.Windows.Forms.SendKeys]::SendWait('^c');Start-Sleep -Milliseconds 180;Get-Clipboard -Raw"`;
  else if(plat==='darwin')cmd=`printf ' ' | pbcopy; osascript -e 'tell application "System Events" to keystroke "c" using command down'; sleep 0.2; pbpaste`;
  else cmd=`xdotool key ctrl+c; sleep 0.2; xclip -o -selection clipboard`;
@@ -687,7 +703,8 @@ async function finish(raw,secs,t1){const c=st.cfg;let out;const tf=performance.n
  const h={t:Date.now(),raw,out,words:words(out),rw:words(raw),secs,mode:c.mode};st.hist.unshift(h);st.hist=st.hist.slice(0,500);if(c.engine==='groq'){(st.use=st.use||[]).push({t:h.t,secs});st.use.sort((a,b)=>a.t-b.t)}save();renderRecent();
  if(c.autoPaste&&full){setState('Pasting…');const tp=performance.now();const ok=await paste(out);if(ok&&enter&&watcher){try{await watcher.stdin.write('K:enter\n')}catch{}}log('cleanup '+Math.round(tp-tf)+' ms, paste '+Math.round(performance.now()-tp)+' ms'+(t1?', total '+Math.round(performance.now()-t1)+' ms':''));if(c.notify&&ok)D.notification?.show({body:'Pasted '+h.words+' words'}).catch(()=>{})}
  phase='idle';ui();$('#live').textContent=out}
-async function paste(text){if(isWin()){try{const f=dir+'/out.txt';await D.fs.writeFile(f,text,'utf8');
+async function paste(text){if(TAURI){try{await TAURI.core.invoke('paste',{text});log('pasted '+text.length+' chars');return true}catch(e){toast('Paste failed: '+String(e.message||e).slice(0,160));return false}}
+ if(isWin()){try{const f=dir+'/out.txt';await D.fs.writeFile(f,text,'utf8');
  if(watcher){const res=new Promise(r=>{pendingPaste=r;setTimeout(()=>r('timeout'),4000)});await watcher.stdin.write('P:'+wp(f)+'\n');const l=await res;pendingPaste=null;if(l==='pasted'){log('pasted '+text.length+' chars');return true}log('fast paste failed ('+l+'), using fallback')}
  await D.fs.writeFile(dir+'/paste.ps1',PASTE_PS,'utf8');
  const r=await D.childProcess.exec(`powershell -NoProfile -STA -ExecutionPolicy Bypass -File "${wp(dir+'/paste.ps1')}" -F "${wp(f)}"`,{timeout:15000});

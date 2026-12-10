@@ -1,0 +1,6 @@
+{
+  "identifier": "overlay",
+  "description": "The level pill only listens for level events.",
+  "windows": ["overlay"],
+  "permissions": ["core:event:allow-listen"]
+}
