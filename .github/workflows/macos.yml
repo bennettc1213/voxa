@@ -1,0 +1,35 @@
+name: Build Voxa for macOS
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-15
+    strategy:
+      matrix:
+        arch: [arm64, x64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Check Quartz Fn events
+        run: |
+          xcrun clang -Wall -Werror test/fn-key.c -framework ApplicationServices -framework Carbon -o "$RUNNER_TEMP/test-fn"
+          "$RUNNER_TEMP/test-fn"
+      - run: npm run dist:mac -- --${{ matrix.arch }}
+      - name: Verify the archived app
+        run: |
+          ditto -x -k "dist/Voxa-macOS-${{ matrix.arch }}.zip" "$RUNNER_TEMP/voxa"
+          codesign --verify --deep --strict "$RUNNER_TEMP/voxa/Voxa.app"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Voxa-macOS-${{ matrix.arch }}
+          path: dist/Voxa-macOS-${{ matrix.arch }}.zip
+          if-no-files-found: error

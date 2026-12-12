@@ -6,14 +6,19 @@ const procs = new Map(); let pid = 0;
 
 function show() { if (!win) return; win.show(); win.focus(); }
 app.on('second-instance', show);
+app.on('activate', show);
 
 app.whenReady().then(() => {
   win = new BrowserWindow({
     width: 1040, height: 720, minWidth: 380, minHeight: 560, title: 'Voxa', autoHideMenuBar: true,
     icon: path.join(__dirname, 'tray.png'),
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: false, nodeIntegration: false, sandbox: false }
+    webPreferences: { backgroundThrottling: process.platform !== 'darwin', preload: path.join(__dirname, 'preload.js'), contextIsolation: false, nodeIntegration: false, sandbox: false }
   });
-  win.setMenu(null);
+  if (process.platform === 'darwin') {
+    Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]));
+  } else win.setMenu(null);
+  win.webContents.on('will-navigate', event => event.preventDefault());
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.loadFile(path.join(__dirname, 'index.html'));
   win.on('close', e => { if (!quitting) { e.preventDefault(); win.hide(); } });
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'tray.png')));
@@ -22,7 +27,10 @@ app.whenReady().then(() => {
     { label: 'Open Voxa', click: show },
     { label: 'Quit', click: () => { quitting = true; app.quit(); } }
   ]));
-  tray.on('click', show);
+  if (process.platform === 'darwin') {
+    tray.setImage(nativeImage.createFromPath(path.join(__dirname, 'tray.png')).resize({ width: 18, height: 18 }));
+    require('./mac/main')(win, tray);
+  } else tray.on('click', show);
 });
 
 app.on('before-quit', () => { quitting = true; for (const p of procs.values()) { try { p.kill(); } catch {} } });

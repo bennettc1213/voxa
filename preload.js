@@ -29,4 +29,23 @@ const desktop = {
   Menu: { setApplicationMenu: noop },
   install: { state: async () => 'installed', open: noop, request: noop }
 };
+if (process.platform === 'darwin') {
+  const FnGesture = require('./mac/fn-gesture');
+  desktop.mac = {
+    access: () => inv('mac.access'),
+    allow: permission => inv('mac.allow', permission),
+    paste: (text, enter) => inv('mac.paste', text, enter),
+    selection: () => inv('mac.selection'),
+    setState: phase => ipc.send('mac.state', phase),
+    listen: (handsFree, onGesture, onRefresh) => {
+      const gesture = new FnGesture();
+      ipc.on('mac.fn', (_, edge) => {
+        if (edge === 'refresh') return onRefresh();
+        const action = gesture.edge(edge, performance.now(), handsFree());
+        if (action) onGesture(action);
+      });
+      return () => gesture.reset();
+    }
+  };
+}
 window.claude = { use: async name => { if (name === 'desktop') return desktop; throw new Error('not available'); } };

@@ -5,14 +5,65 @@
   "description": "Hold a key, speak, release. Clean text pastes at your cursor.",
   "main": "main.js",
   "author": "Voxa",
-  "scripts": { "start": "electron .", "dist": "electron-builder --win nsis --x64" },
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64",
+    "prestart": "node scripts/build-mac.js",
+    "test": "node --test",
+    "dist:mac": "node scripts/build-mac.js && electron-builder --mac zip --publish never"
+  },
   "build": {
     "appId": "app.voxa.dictation",
     "productName": "Voxa",
-    "files": ["main.js", "preload.js", "index.html", "tray.png", "package.json"],
-    "directories": { "buildResources": "build", "output": "dist" },
-    "win": { "target": "nsis", "icon": "build/icon.ico", "signAndEditExecutable": false },
-    "nsis": { "oneClick": true, "perMachine": false, "runAfterFinish": true, "createDesktopShortcut": true, "createStartMenuShortcut": true }
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "tray.png",
+      "package.json",
+      "mac/main.js",
+      "mac/fn-gesture.js"
+    ],
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "mac": {
+      "target": "zip",
+      "category": "public.app-category.productivity",
+      "minimumSystemVersion": "11.0",
+      "icon": "build/icon.png",
+      "artifactName": "Voxa-macOS-${arch}.${ext}",
+      "extraResources": [
+        {
+          "from": "mac/fn-input.node",
+          "to": "fn-input.node"
+        }
+      ],
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Voxa records the microphone while you dictate."
+      },
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "identity": "-",
+      "hardenedRuntime": false
+    }
   },
-  "devDependencies": { "electron": "^33.0.0", "electron-builder": "^25.1.8" }
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^26.18.0",
+    "node-api-headers": "^1.9.0"
+  }
 }
