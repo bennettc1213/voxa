@@ -780,11 +780,12 @@ async function refreshMacAccess(){
 function onMacGesture(action){
  if(action==='start'){
   $('#macKey').textContent='Fn pressed';
-  if(phase!=='idle'||!engineOk||macAccess?.microphone!=='granted')return;
+  const testingKey=document.hasFocus() && $('#v-settings').classList.contains('on');
+  if(testingKey||phase!=='idle'||!engineOk||macAccess?.microphone!=='granted')return;
   macKeyRecording=true;start();return;
  }
  $('#macKey').textContent='Fn / Globe';
- if(!macKeyRecording||phase!=='rec')return;
+ if(!macKeyRecording||phase!=='rec'){resetMacGesture?.();return}
  if(action==='locked'){$('#live').textContent='Hands-free recording. Tap Fn to finish.';return}
  macKeyRecording=false;
  if(action==='finish')stop();
