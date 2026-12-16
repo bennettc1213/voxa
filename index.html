@@ -222,9 +222,10 @@ code{font-size:13px;background:var(--plane);padding:2px 6px;border-radius:6px;ov
     <label class="f" style="grid-column:1/-1">Local command<small>Any command that prints the transcript. <code>{file}</code> is replaced by the recording (16 kHz WAV).</small><input id="localCmd"></label>
     <label class="f">Language<select id="lang"><option value="en">English</option><option value="es">Spanish</option><option value="fr">French</option><option value="de">German</option><option value="pt">Portuguese</option><option value="ko">Korean</option><option value="ja">Japanese</option><option value="zh">Chinese</option><option value="auto">Auto-detect</option></select></label>
     <h2>Behaviour</h2>
-    <label class="f">Talk key<small>Click the box, then press and hold the key you want (or a combo like Ctrl + Alt) and let go. Hold it to talk, release to paste at your cursor. A normal key like [ or F9 won't type while Voxa is running.</small><button type="button" id="keyCap" style="text-align:left"></button></label>
+    <label class="f">Talk key<small>Click the box, then press and hold the key you want (or a combo like Ctrl + Alt) and let go. Hold it to talk, release to paste at your cursor, or turn on Toggle mode to press once to start and again to stop. A normal key like [ or F9 won't type while Voxa is running.</small><button type="button" id="keyCap" style="text-align:left"></button></label>
     <label class="f">Microphone<small>Which mic Voxa listens to when you hold the key. Plugged one in? Press Refresh microphones below.</small><select id="micSel"><option value="">System default</option></select></label>
     <div>
+      <label class="tog"><input type="checkbox" id="toggle">Toggle mode: press the talk key once to start recording, press it again to stop</label>
       <label class="tog"><input type="checkbox" id="hands">Hands-free: double-tap the talk key to lock recording on, tap once to stop</label>
       <label class="tog"><input type="checkbox" id="autoPaste">Paste into the active app</label>
       <label class="tog"><input type="checkbox" id="aiClean">AI clean-up with Claude</label>
@@ -261,7 +262,7 @@ const MODES=[
  {id:'raw',n:'Raw',d:'Exactly what the engine heard. No AI.',p:''}];
 const isWin=()=>plat==='win32';
 let D=null,sample=null,dict=null,plat='',home='',dir='',full=false,engineOk=false,regKey='';
-let st={cfg:{engine:'groq',groqKey:'',localCmd:'whisper-cli -m "%USERPROFILE%\\whisper\\ggml-base.en.bin" -f "{file}" -nt -np',hotkey:'CmdOrCtrl+Shift+Space',holdKeys:['ControlLeft','AltLeft'],mic:'',mode:'clean',autoPaste:true,aiClean:true,notify:false,custom:'Write like a confident founder: short sentences, no fluff.',wake:'Voxa',lang:'en',hands:true},hist:[],dict:[{from:'claude code',to:'Claude Code'},{from:'n eight n',to:'n8n'},{from:'go high level',to:'GoHighLevel'}],snips:[{trigger:'my booking link',text:'You can grab a time that works for you here: https://cal.com/your-link'}]};
+let st={cfg:{engine:'groq',groqKey:'',localCmd:'whisper-cli -m "%USERPROFILE%\\whisper\\ggml-base.en.bin" -f "{file}" -nt -np',hotkey:'CmdOrCtrl+Shift+Space',holdKeys:['ControlLeft','AltLeft'],mic:'',mode:'clean',autoPaste:true,aiClean:true,notify:false,custom:'Write like a confident founder: short sentences, no fluff.',wake:'Voxa',lang:'en',hands:true,toggle:true},hist:[],dict:[{from:'claude code',to:'Claude Code'},{from:'n eight n',to:'n8n'},{from:'go high level',to:'GoHighLevel'}],snips:[{trigger:'my booking link',text:'You can grab a time that works for you here: https://cal.com/your-link'}]};
 let phase='idle',t0=0,rec=null,liveTxt='',finals='';
 
 /* ---------- storage ---------- */
@@ -313,11 +314,11 @@ $('#dictAdd').onsubmit=e=>{e.preventDefault();st.dict.unshift({from:$('#dFrom').
 $('#snipAdd').onsubmit=e=>{e.preventDefault();st.snips.unshift({trigger:$('#sTrig').value.trim(),text:$('#sText').value});$('#sTrig').value=$('#sText').value='';save();renderRows()};
 function bindSettings(){const c=st.cfg;
  for(const k of ['engine','groqKey','localCmd','lang','wake'])$('#'+k).value=c[k];
- $('#customTxt').value=c.custom;$('#autoPaste').checked=c.autoPaste;$('#aiClean').checked=c.aiClean;$('#notify').checked=c.notify;$('#hands').checked=c.hands!==false;$('#wakeEx').textContent=c.wake;
+ $('#customTxt').value=c.custom;$('#autoPaste').checked=c.autoPaste;$('#aiClean').checked=c.aiClean;$('#notify').checked=c.notify;$('#toggle').checked=c.toggle!==false;$('#hands').checked=c.hands!==false;$('#wakeEx').textContent=c.wake;
  for(const k of ['engine','groqKey','localCmd','lang','wake'])$('#'+k).onchange=()=>{c[k]=$('#'+k).value.trim();save();$('#wakeEx').textContent=c.wake;status()};
  
  $('#customTxt').onchange=()=>{c.custom=$('#customTxt').value;save()};
- for(const k of ['autoPaste','aiClean','notify'])$('#'+k).onchange=()=>{c[k]=$('#'+k).checked;save()};$('#hands').onchange=()=>{c.hands=$('#hands').checked;save();startWatcher()}
+ for(const k of ['autoPaste','aiClean','notify'])$('#'+k).onchange=()=>{c[k]=$('#'+k).checked;save()};$('#toggle').onchange=()=>{c.toggle=$('#toggle').checked;save();startWatcher();status()};$('#hands').onchange=()=>{c.hands=$('#hands').checked;save();startWatcher()}
  $('#micSel').onchange=()=>{c.mic=$('#micSel').value;save();startWatcher()};$('#micRef').onclick=()=>startWatcher();renderMics()}
 
 /* ---------- status / banner ---------- */
@@ -328,7 +329,7 @@ function status(){const c=st.cfg;let ok=false,lbl='';
  else if(c.engine==='groq'){ok=/^[A-Za-z0-9_\-]{20,}$/.test(c.groqKey);lbl=ok?'Groq Whisper':'Add a Groq key'}
  else{ok=!!c.localCmd;lbl='Local Whisper'}
  engineOk=ok;$('#engDot').classList.toggle('on',ok);$('#engLbl').textContent=lbl;
- $('#keyLbl').textContent=watcher?(wReady?'Hold '+st.cfg.holdKeys.map(keyName).join(' + '):'Starting key listener…'):full&&isWin()?'Key listener not running':regKey?'Hotkey '+regKey.replace('CmdOrCtrl',isWin()?'Ctrl':'Cmd'):'';
+ $('#keyLbl').textContent=watcher?(wReady?(st.cfg.toggle!==false?'Press ':'Hold ')+st.cfg.holdKeys.map(keyName).join(' + '):'Starting key listener…'):full&&isWin()?'Key listener not running':regKey?'Hotkey '+regKey.replace('CmdOrCtrl',isWin()?'Ctrl':'Cmd'):'';
  banner()}
 function banner(){const b=$('#banner'),c=st.cfg;let h='';
  if(!D?.fs&&c.engine!=='builtin'){h=`<div class="banner"><p><b>Voxa lives on your desktop.</b> Install it as an app so it can listen from any program and paste where your cursor is. Until then you can try it here with Claude's built-in dictation.</p><button id="bInstall">Install as app</button><button id="bTry" style="background:none;color:inherit">Try it here</button></div>`}
@@ -367,7 +368,7 @@ Write-Output 'recording'
 Write-Output 'saved'
 `;
 const LOG=[];function log(m){LOG.unshift(new Date().toLocaleTimeString()+'  '+String(m).trim());LOG.length=Math.min(LOG.length,40);const d=$('#dbg');if(d)d.textContent=LOG.join('\n')}
-const HOLD_PS=`param([string]$Keys,[string]$Out,[string]$Flag,[string]$Mic,[string]$Lock)
+const HOLD_PS=`param([string]$Keys,[string]$Out,[string]$Flag,[string]$Mic,[string]$Lock,[string]$Toggle)
 $cs=@'
 using System; using System.Collections.Generic; using System.Diagnostics; using System.Runtime.InteropServices; using System.Threading; using System.Windows.Forms;
 public static class KH {
@@ -463,20 +464,26 @@ Warm
 Write-Output 'ready'
 while($true){
  if($hook){ $a=[KH]::Active } else { $a=$true; foreach($k in $ks){ if(([M.W]::GetAsyncKeyState($k) -band 0x8000) -eq 0){ $a=$false; break } } }
- if($a -and $on -and -not $locked -and $hook -and [KH]::IdleMs() -gt 2500){ [KH]::Reset(); $a=$false }
+ if($Toggle -ne '1' -and $a -and $on -and -not $locked -and $hook -and [KH]::IdleMs() -gt 2500){ [KH]::Reset(); $a=$false }
  $now=[Environment]::TickCount
  if($a -and -not $prevA){
-  if($locked){ $stopNext=$true }
+  if($Toggle -eq '1'){
+   if($on){ Fin }
+   else { $on=$true; [void][M.W]::mciSendString('record h',$null,0,$z); SetFlag 'rec'; Write-Output 'DOWN'; $t0=$now }
+  }
+  elseif($locked){ $stopNext=$true }
   else { $on=$true; [void][M.W]::mciSendString('record h',$null,0,$z); SetFlag 'rec'; Write-Output 'DOWN'; $t0=$now }
  } elseif(-not $a -and $prevA){
-  if($locked){ if($stopNext){ Fin } }
-  elseif($on){
-   $held=$now-$t0
-   if($Lock -eq '1' -and $held -lt 300 -and ($now-$lastTap) -lt 700){ $locked=$true; $lastTap=-100000 }
-   else { if($held -lt 300){ $lastTap=$now }; Fin }
+  if($Toggle -ne '1'){
+   if($locked){ if($stopNext){ Fin } }
+   elseif($on){
+    $held=$now-$t0
+    if($Lock -eq '1' -and $held -lt 300 -and ($now-$lastTap) -lt 700){ $locked=$true; $lastTap=-100000 }
+    else { if($held -lt 300){ $lastTap=$now }; Fin }
+   }
   }
  }
- if($locked -and -not $stopNext -and ($now-$t0) -gt 600000){ Fin }
+ if($on -and ($locked -or $Toggle -eq '1') -and -not $stopNext -and ($now-$t0) -gt 600000){ Fin }
  $prevA=$a
  Start-Sleep -Milliseconds 3
 }
@@ -583,7 +590,7 @@ let watcher=null,holdSkip=false,wReady=false,wErr='';
 async function startWatcher(){if(!full||!isWin())return;try{if(watcher)await watcher.kill()}catch{}watcher=null;
  const vks=st.cfg.holdKeys.map(vkOf).filter(Boolean);if(!vks.length)return;
  try{await D.fs.writeFile(dir+'/hold.ps1',HOLD_PS,'utf8')}catch(e){return log('cannot write hold.ps1: '+e.message)}
- const out=wp(dir+'/hold.wav'),p=D.childProcess.spawn('powershell',['-NoProfile','-ExecutionPolicy','Bypass','-File',wp(dir+'/hold.ps1'),'-Keys',vks.join(','),'-Out',out,'-Flag',wp(dir+'/state.flag'),'-Mic',st.cfg.mic||'default','-Lock',st.cfg.hands===false?'0':'1']);watcher=p;micsTmp=[];wReady=false;wErr='';let buf='';
+ const out=wp(dir+'/hold.wav'),p=D.childProcess.spawn('powershell',['-NoProfile','-ExecutionPolicy','Bypass','-File',wp(dir+'/hold.ps1'),'-Keys',vks.join(','),'-Out',out,'-Flag',wp(dir+'/state.flag'),'-Mic',st.cfg.mic||'default','-Lock',st.cfg.hands===false?'0':'1','-Toggle',st.cfg.toggle===false?'0':'1']);watcher=p;micsTmp=[];wReady=false;wErr='';let buf='';
  p.stdout.on('data',c=>{buf+=c;let i;while((i=buf.indexOf('\n'))>=0){const l=buf.slice(0,i).trim();buf=buf.slice(i+1);onHold(l,out)}});
  p.stderr.on('data',c=>{wErr+=c;log('watcher: '+c)});p.on('error',e=>log('watcher error: '+e.message));p.on('exit',c=>{if(watcher===p){watcher=null;wReady=false;log('key watcher stopped (code '+c+')');toast('The key listener stopped. '+String(wErr).slice(0,220));status()}});
  log('starting key watcher for '+st.cfg.holdKeys.join('+'))}
@@ -623,7 +630,7 @@ function toWav(chunks,rate){const len=chunks.reduce((a,c)=>a+c.length,0),all=new
  new Uint8Array(b,44).set(new Uint8Array(pcm.buffer));return {bytes:new Uint8Array(b),secs:n/16000}}
 const wp=p=>isWin()?p.replace(/\//g,'\\'):p;
 async function transcribe(wav){const c=st.cfg;let f=wav.path;if(!f){f=dir+'/rec.wav';await D.fs.writeFile(f,wav.bytes)}
- if(c.engine==='groq'){const hint=st.dict.map(d=>d.to).join(', ').replace(/[^\w ,.\-]/g,'').slice(0,400);
+ if(c.engine==='groq'){const hint=[c.wake,...st.dict.map(d=>d.to)].join(', ').replace(/[^\w ,.\-]/g,'').replace(/^[ ,]+/,'').slice(0,400);
   const lang=c.lang!=='auto'?` -F "language=${c.lang}"`:'';
   const cmd=`curl -s -S -X POST https://api.groq.com/openai/v1/audio/transcriptions -H "Authorization: Bearer ${c.groqKey}" -F "model=whisper-large-v3-turbo" -F "response_format=text"${lang} -F "prompt=${hint}" -F "file=@${wp(f)}"`;
   const r=await D.childProcess.exec(cmd,{timeout:60000});const out=r.stdout.trim();
@@ -669,13 +676,74 @@ async function grabSelection(){if(!full)return '';try{let cmd;
  const r=await D.childProcess.exec(cmd,{timeout:8000});return r.stdout.trim()}catch{return ''}}
 const SMART='Also: if the speaker corrects themselves ("actually", "I mean", "no wait", "scratch that"), keep only the corrected version. If they list things with number or sequence words ("one … two …", "first … second …"), format them as a numbered list with one item per line. Keep the tokens [[NL]] and [[NP]] exactly as written.';
 const NEEDAI=/\b(actually|i mean|no wait|scratch that|rather)\b|\b(one|first)\b.*\b(two|second)\b/i;
+const VC_GAP='[\\s,.;:!?，、。！？；：…]*';
+const vcWords=list=>new RegExp(`${VC_GAP}(?<![\\p{L}\\p{N}])(?:${list.join('|')})(?![\\p{L}\\p{N}])${VC_GAP}`,'giu');
+const vcOpen=list=>new RegExp(`${VC_GAP}(?:${list.join('|')})${VC_GAP}`,'giu');
+const vcEnd=list=>new RegExp(`${VC_GAP}(?:${list.join('|')})[\\s.!?。！？…]*$`,'iu');
+const VC_ENTER=[
+ vcEnd([String.raw`(?:press|hit|tap)\s+(?:the\s+)?(?:enter|return)(?:\s+key)?`]),
+ vcEnd([String.raw`(?:presiona|presione|presionar|pulsa|pulse|pulsar|aprieta|apriete|apretar|oprime|oprima|oprimir|toca|toque|tocar|teclea|teclee|teclear|digita|digite|digitar|dale|dele|darle|marca|marque|marcar)\s+(?:(?:la|el|en|al|a|del)\s+)*(?:tecla\s+|bot[oó]n\s+)?(?:de\s+)?(?:enter|intro|entrar)`]),
+ vcEnd([String.raw`(?:appuie|appuyez|appuyer|presse|pressez|presser|tape|tapez|taper|frappe|frappez|frapper|clique|cliquez|cliquer|valide|validez|valider)\s+(?:sur\s+)?(?:la\s+)?(?:touche\s+)?(?:de\s+)?(?:entr[eé]e|enter|entrer)`]),
+ vcEnd([
+  String.raw`(?:dr[uü]ck(?:e|en|t)?|bet[aä]tig(?:e|en|t)?|tipp(?:e|en|t)?)\s+(?:auf\s+die\s+|auf\s+den\s+|auf\s+|die\s+|den\s+|eine\s+)?(?:taste\s+)?(?:enter|eingabetaste|return)`,
+  String.raw`(?:enter|eingabetaste|return)(?:\s+dr[uü]cken|\s+dr[uü]cke|\s+bet[aä]tigen|\s+best[aä]tigen)`,
+  String.raw`(?:mit\s+)?(?:enter|eingabetaste)\s+best[aä]tigen`,
+  String.raw`best[aä]tig(?:e|en|t)?\s+mit\s+(?:enter|eingabetaste)`
+ ]),
+ vcEnd([String.raw`(?:pressione|pressiona|pressionar|aperte|aperta|apertar|carregue|carrega|carregar|pise|pisar|digite|digita|digitar|tecle|teclar|toque|toca|tocar|d[eê]|d[aá]|dar)\s+(?:(?:a|o|na|no|em|com)\s+)*(?:tecla\s+|bot[aã]o\s+)?(?:de\s+)?(?:enter|entrar|return)`]),
+ vcEnd([String.raw`(?:엔터|리턴|입력)(?:\s*키)?(?:\s*를)?(?:\s*(?:눌러\s*줘|눌러\s*주세요|눌러줘|눌러주세요|눌러|누르세요|누르기|쳐\s*줘|쳐\s*주세요|쳐줘|쳐주세요|쳐|치세요|입력해\s*줘|입력해\s*주세요|입력해줘|입력해주세요|입력해))?`]),
+ vcEnd([
+  String.raw`(?:エンター|エンタ|enter|入力)(?:キー)?(?:を)?(?:押して(?:ください|ね)?|押す|押せ|押します|叩いて|打って|クリックして(?:ください)?)`,
+  String.raw`(?:エンター|エンタ|入力)(?:キー)?`
+ ]),
+ vcEnd([
+  String.raw`(?:按(?:下|一下)?|敲(?:一下)?|点(?:击)?|输入|輸入)?\s*(?:回[车車]|enter)(?:键|鍵)?`,
+  String.raw`(?:按(?:下|一下)?)\s*(?:确认键|確認鍵|输入键|輸入鍵)`
+ ])
+];
+const VC_NP=[
+ vcWords([String.raw`new\s+paragraph`,String.raw`paragraph\s+break`]),
+ vcWords([String.raw`nuevo\s+p[aá]rrafo`,String.raw`p[aá]rrafo\s+nuevo`,String.raw`otro\s+p[aá]rrafo`,String.raw`siguiente\s+p[aá]rrafo`,String.raw`salto\s+de\s+p[aá]rrafo`]),
+ vcWords([String.raw`nouveau\s+paragraphe`,String.raw`paragraphe\s+suivant`,String.raw`saut\s+de\s+paragraphe`]),
+ vcWords([String.raw`neue[nr]?\s+absatz`,String.raw`n[aä]chste[nr]?\s+absatz`,String.raw`absatzwechsel`,String.raw`neue[nr]?\s+paragraf(?:en)?`]),
+ vcWords([String.raw`novo\s+par[aá]grafo`,String.raw`par[aá]grafo\s+novo`,String.raw`outro\s+par[aá]grafo`,String.raw`quebra\s+de\s+par[aá]grafo`]),
+ vcOpen([
+  String.raw`(?:(?:새|새로운|다음)\s*(?:단락|문단)|(?:단락|문단)\s*(?:바꿈|나눔|바꾸기))(?:으로|로)?(?:\s*(?:바꿔\s*줘|바꿔\s*주세요|바꿔줘|바꿔주세요|바꿔|바꾸어|해\s*줘|해\s*주세요|해줘|해주세요|해|만들어\s*줘|만들어\s*주세요|만들어줘|만들어주세요|만들어|나눠\s*줘|나눠\s*주세요|나눠줘|나눠주세요|나눠))?`,
+  String.raw`(?:단락|문단)\s*(?:바꿔|나눠)(?:\s*(?:줘|주세요))?`
+ ]),
+ vcOpen([
+  String.raw`(?:新しい|次の|別の)(?:段落|パラグラフ)(?:に|へ)?(?:して|する|して下さい|してください|してね|変えて|変えて下さい|変えてください)?`,
+  String.raw`(?:段落|パラグラフ)(?:を)?(?:変えて(?:下さい|ください)?|分けて(?:下さい|ください)?|区切って(?:下さい|ください)?|新しくして(?:下さい|ください)?|変更して(?:下さい|ください)?)`,
+  String.raw`改段落(?:して)?`
+ ]),
+ vcOpen([String.raw`另起一段落?`,String.raw`另起新段`,String.raw`新段落`,String.raw`[换換]段落?`,String.raw`另起新的一?段`])
+];
+const VC_NL=[
+ vcWords([String.raw`new\s+line`,String.raw`next\s+line`,String.raw`line\s+break`,String.raw`newline`]),
+ vcWords([String.raw`nueva\s+l[ií]nea`,String.raw`l[ií]nea\s+nueva`,String.raw`siguiente\s+l[ií]nea`,String.raw`salto\s+de\s+l[ií]nea`,String.raw`nuevo\s+rengl[oó]n`,String.raw`salto\s+de\s+rengl[oó]n`]),
+ vcWords([String.raw`nouvelle\s+ligne`,String.raw`ligne\s+suivante`,String.raw`saut\s+de\s+ligne`,String.raw`retour\s+[aà]\s+la\s+ligne`,String.raw`(?:va|vas|aller|passe|passer|mets|mettre|fais|faire)\s+[aà]\s+la\s+ligne`,String.raw`[aà]\s+la\s+ligne`]),
+ vcWords([String.raw`neue\s+zeile`,String.raw`n[aä]chste\s+zeile`,String.raw`zeilenumbruch`]),
+ vcWords([String.raw`nova\s+linha`,String.raw`linha\s+nova`,String.raw`pr[oó]xima\s+linha`,String.raw`outra\s+linha`,String.raw`quebra\s+de\s+linha`,String.raw`salto\s+de\s+linha`]),
+ vcOpen([
+  String.raw`(?:새|새로운|다음)\s*줄(?:으로|로)?(?:\s*(?:바꿔\s*줘|바꿔\s*주세요|바꿔줘|바꿔주세요|바꿔|바꾸어|해\s*줘|해\s*주세요|해줘|해주세요|해|만들어\s*줘|만들어\s*주세요|만들어줘|만들어주세요|만들어|넣어\s*줘|넣어\s*주세요|넣어줘|넣어주세요|넣어))?`,
+  String.raw`줄\s*(?:바꿈|바꾸기)(?:해\s*줘|해\s*주세요|해줘|해주세요|해)?`,
+  String.raw`줄\s*바꿔(?:\s*(?:줘|주세요))?`
+ ]),
+ vcOpen([String.raw`(?:改行|新しい行|次の行|新規行)(?:を)?(?:に|へ|と)?(?:して|する|して下さい|してください|してね|しよう|しろ|変えて|変えて下さい|変えてください|入れて|入れてください|行って|移って|お願いします|お願い)?`]),
+ vcOpen([String.raw`(?:另起一行|新的一行|下一行|新行)`,String.raw`[换換]行(?:一下)?`])
+];
 function voiceCmds(s){let enter=false;
- s=s.replace(/[\s,.]*\b(press|hit)\s+enter\b[\s.!]*$/i,()=>{enter=true;return ''});
- s=s.replace(/[\s,.]*\bnew\s+paragraph\b[\s,.]*/gi,' [[NP]] ').replace(/[\s,.]*\b(new\s+line|next\s+line)\b[\s,.]*/gi,' [[NL]] ');
+ for(const re of VC_ENTER)s=s.replace(re,()=>{enter=true;return ''});
+ for(const re of VC_NP)s=s.replace(re,' [[NP]] ');
+ for(const re of VC_NL)s=s.replace(re,' [[NL]] ');
  return {s:s.trim(),enter}}
 function fixTokens(s){return s.replace(/\s*\[\[NP\]\]\s*/g,'\n\n').replace(/\s*\[\[NL\]\]\s*/g,'\n').replace(/(\n)([a-z])/g,(m,a,b)=>a+b.toUpperCase()).trim()}
+const WAKE_LATIN=String.raw`(?:hey|hi|hello|ok|okay|okey|oye|ey|hola|escucha|h[eé]|salut|coucou|bonjour|hallo|moin|servus|ei|oi|ol[aá]|escuta)`;
+const WAKE_CJK=String.raw`(?:ヘイ|ヘーイ|ねえ|ねぇ|あのう?|オーケー|オッケー|もしもし|嘿|嗨|喂|哎|那个|那個|好的|好|헤이|어이|야|저기|오케이|오케|여보세요)`;
+function wakeRegex(wake){const w=(String(wake||'').trim()||'Voxa').split(/\s+/).map(p=>p.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('\\s*');
+ return new RegExp(`^\\s*(?:(?:${WAKE_LATIN})(?![\\p{L}\\p{N}])|(?:${WAKE_CJK}))\\s*[,!.;:、，。！？…]*\\s*${w}(?![\\p{L}\\p{N}])\\s*[,!.;:、，。！？…]*\\s*`,'iu')}
 async function finish(raw,secs,t1){const c=st.cfg;let out;const tf=performance.now();let enter=false,trail='';
- const wk=new RegExp('^\\s*(hey|ok|okay)[,]?\\s+'+c.wake.replace(/[^\w]/g,'')+'[,.!]?\\s*','i');
+ const wk=wakeRegex(c.wake);
  if(wk.test(raw)){const ins=raw.replace(wk,'');setState('Thinking…');const sel=await grabSelection();
   out=await ai(sel?`You are a writing assistant inside a dictation app. Apply this spoken instruction to the selected text and return ONLY the rewritten text, nothing else.\nInstruction: ${ins}\nSelected text:\n"""${sel}"""`:`You are a writing assistant inside a dictation app. Do what this spoken instruction asks and return ONLY the text to insert at the cursor, nothing else (no preamble, no quotes).\nInstruction: ${ins}`,true);
   if(out==null){phase='idle';ui();toast(c.engine==='groq'?'Command Mode could not reach Groq. Check your key and try again.':'Command Mode needs the Groq engine. Pick it in Settings.');return}}
@@ -700,7 +768,7 @@ async function pasteOld(text){try{const f=dir+'/out.txt';await D.fs.writeFile(f,
  const r=await D.childProcess.exec(cmd,{timeout:10000});if(r.code!==0)throw new Error(r.stderr||'paste failed');return true}
  catch(e){toast('Copied to history, but paste failed: '+(e.message||e).slice(0,140));return false}}
 function ui(){const t=$('#talk');t.classList.toggle('rec',phase==='rec');t.classList.toggle('busy',phase==='busy');t.setAttribute('aria-label',phase==='rec'?'Stop dictation':'Start dictation');
- setState(phase==='rec'?'Listening…':phase==='busy'?'Working…':'Ready to listen');if(phase==='rec')$('#live').textContent=st.cfg.engine==='builtin'?'…':'Keep holding while you talk. Let go to paste.';
+ setState(phase==='rec'?'Listening…':phase==='busy'?'Working…':'Ready to listen');if(phase==='rec')$('#live').textContent=st.cfg.engine==='builtin'?'…':st.cfg.toggle!==false?'Press your talk key again to stop and paste.':'Keep holding while you talk. Let go to paste.';
  cancelAnimationFrame(raf);draw();setTray();flag(phase==='rec'?'rec':phase==='busy'?'busy':'idle')}
 $('#talk').onclick=()=>toggle(true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&phase==='rec'&&rec){rec.stop();rec=null;phase='idle';ui();toast('Cancelled.')}});
