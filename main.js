@@ -1,11 +1,16 @@
-const { app, BrowserWindow, Tray, Menu, ipcMain, shell, nativeImage } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, shell, nativeImage, systemPreferences } = require('electron');
 const path = require('path'), fs = require('fs'), os = require('os'), cp = require('child_process');
+const isMac = process.platform === 'darwin';
+if (isMac) process.env.PATH = ['/opt/homebrew/bin', '/usr/local/bin', process.env.PATH || ''].join(':');
 if (!app.requestSingleInstanceLock()) { app.quit(); return; }
 let win, tray, quitting = false;
 const procs = new Map(); let pid = 0;
 
+const helperPath = app.isPackaged ? path.join(process.resourcesPath, 'voxa-helper') : path.join(__dirname, 'mac', 'bin', 'voxa-helper');
+ipcMain.handle('helper.path', () => isMac && fs.existsSync(helperPath) ? helperPath : '');
 function show() { if (!win) return; win.show(); win.focus(); }
 app.on('second-instance', show);
+app.on('activate', show);
 
 app.whenReady().then(() => {
   win = new BrowserWindow({
@@ -13,16 +18,20 @@ app.whenReady().then(() => {
     icon: path.join(__dirname, 'tray.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: false, nodeIntegration: false, sandbox: false }
   });
-  win.setMenu(null);
+  if (isMac) Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]));
+  else win.setMenu(null);
   win.loadFile(path.join(__dirname, 'index.html'));
   win.on('close', e => { if (!quitting) { e.preventDefault(); win.hide(); } });
-  tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'tray.png')));
+  const trayImg = nativeImage.createFromPath(path.join(__dirname, 'tray.png'));
+  tray = new Tray(isMac ? trayImg.resize({ width: 18, height: 18 }) : trayImg);
   tray.setToolTip('Voxa — hold your talk key to dictate');
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Open Voxa', click: show },
     { label: 'Quit', click: () => { quitting = true; app.quit(); } }
   ]));
   tray.on('click', show);
+  if (isMac && !app.isPackaged) app.dock.setIcon(path.join(__dirname, 'build', 'icon.png'));
+  if (isMac && !process.env.VOXA_NO_PROMPT) systemPreferences.askForMediaAccess('microphone').catch(() => {});
 });
 
 app.on('before-quit', () => { quitting = true; for (const p of procs.values()) { try { p.kill(); } catch {} } });
