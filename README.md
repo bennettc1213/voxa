@@ -21,9 +21,21 @@ Hold to talk · Hands-free (double-tap to lock) · Auto clean-up · Backtrack ("
 
 Closing the window keeps Voxa running in the system tray. Right-click the tray icon to quit.
 
+## macOS
+
+A native macOS version lives in `mac/`. It is the same app, plus a small Swift helper (`mac/voxa-helper.swift`) that replaces the PowerShell parts: the talk key, mic recording, paste at cursor, and the recording pill. Requires macOS 13 or newer.
+
+Build: `npm install`, then `npm run dist:mac`. You get `dist/Voxa-Mac-arm64.dmg` (Apple Silicon) and `dist/Voxa-Mac-x64.dmg` (Intel). For development run `npm run start:mac`. You need the Xcode Command Line Tools (`xcode-select --install`).
+
+1. **First launch:** the app isn't notarized, so right-click Voxa.app and choose **Open**.
+2. **Grant Accessibility and Microphone** when asked. Accessibility lets Voxa hear your talk key and paste at your cursor. After installing a new build, remove and re-add Voxa in Accessibility, because the ad-hoc signature changes.
+3. **Talk key:** Right Option by default. To use Fn (🌐), click **Use Fn (🌐) key** and set System Settings › Keyboard › "Press 🌐 key to" → **Do Nothing**.
+4. **Local Whisper:** `brew install whisper-cpp`, and put a model at `~/whisper/ggml-base.en.bin`.
+5. **Debug log:** `~/.voxa/helper.log` (never logs your text). Helper tests: `mac/bin/voxa-helper --selftest`.
+
 ## Privacy
 
-Voxa runs on your PC. Audio is sent to Groq only to be transcribed, using your own key.
+Voxa runs on your computer. Audio is sent to Groq only to be transcribed, using your own key.
 
 ## Build it yourself
 
