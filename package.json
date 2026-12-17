@@ -9,7 +9,7 @@
   "build": {
     "appId": "app.voxa.dictation",
     "productName": "Voxa",
-    "files": ["main.js", "preload.js", "index.html", "tray.png", "package.json"],
+    "files": ["main.js", "preload.js", "index.html", "tray.png", "package.json", "widget.cs", "widget.ps1", "capture.cs"],
     "directories": { "buildResources": "build", "output": "dist" },
     "win": { "target": "nsis", "icon": "build/icon.ico", "signAndEditExecutable": false },
     "nsis": { "oneClick": true, "perMachine": false, "runAfterFinish": true, "createDesktopShortcut": true, "createStartMenuShortcut": true }

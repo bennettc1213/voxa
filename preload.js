@@ -14,6 +14,7 @@ function mk(id) {
 }
 const noop = async () => true;
 const desktop = {
+  assets: { read: name => inv('assets.read', name) },
   fs: { readFile: (p, e) => inv('fs.readFile', p, e), writeFile: (p, d, e) => inv('fs.writeFile', p, d, e), stat: p => inv('fs.stat', p), mkdir: (p, o) => inv('fs.mkdir', p, o), rm: (p, o) => inv('fs.rm', p, o) },
   childProcess: {
     exec: (c, o) => inv('exec', c, o),

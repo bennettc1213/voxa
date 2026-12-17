@@ -29,6 +29,10 @@ app.on('before-quit', () => { quitting = true; for (const p of procs.values()) {
 app.on('window-all-closed', () => {});
 
 const norm = p => p.replace(/^~/, os.homedir());
+ipcMain.handle('assets.read', (_, name) => {
+  if (!['widget.cs', 'widget.ps1', 'capture.cs'].includes(name)) throw new Error('Unknown application asset');
+  return fs.promises.readFile(path.join(__dirname, name), 'utf8');
+});
 ipcMain.handle('fs.readFile', async (_, p, enc) => { const b = await fs.promises.readFile(norm(p)); return enc ? b.toString('utf8') : new Uint8Array(b); });
 ipcMain.handle('fs.writeFile', async (_, p, d, enc) => { await fs.promises.writeFile(norm(p), typeof d === 'string' ? d : Buffer.from(d), enc || undefined); return true; });
 ipcMain.handle('fs.stat', async (_, p) => { const s = await fs.promises.stat(norm(p)); return { size: s.size, mtimeMs: s.mtimeMs }; });
