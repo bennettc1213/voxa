@@ -1,7 +1,9 @@
 const { ipcRenderer: ipc } = require('electron');
 const inv = (c, ...a) => ipc.invoke(c, ...a);
 const handlers = new Map();
+let globalToggleHandler = null;
 ipc.on('proc', (_, id, ch, v) => { const h = handlers.get(id); if (!h) return; (h[ch] || []).forEach(f => { try { f(v); } catch (e) { console.error(e); } }); if (ch === 'exit') handlers.delete(id); });
+ipc.on('voxa:toggle', () => { if (globalToggleHandler) globalToggleHandler(); });
 function mk(id) {
   const h = { stdout: [], stderr: [], error: [], exit: [] }; handlers.set(id, h);
   const em = ch => ({ on: (ev, f) => { if (ev === 'data') h[ch].push(f); } });
@@ -25,6 +27,16 @@ const desktop = {
   shell: { openPath: p => inv('shell.openPath', p) },
   permissions: { state: async k => (k ? 'denied' : { 'full-access': 'granted' }), request: noop, manage: noop },
   window: { show: () => inv('win.show'), setOptions: noop },
+  globalShortcut: {
+    register: (accelerator, fn) => {
+      globalToggleHandler = fn || null;
+      return inv('global-shortcut.register', accelerator);
+    },
+    unregister: accelerator => {
+      globalToggleHandler = null;
+      return inv('global-shortcut.unregister', accelerator);
+    }
+  },
   app: { dock: { setIcon: noop } },
   Menu: { setApplicationMenu: noop },
   install: { state: async () => 'installed', open: noop, request: noop }

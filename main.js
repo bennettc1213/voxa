@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, ipcMain, shell, nativeImage } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, shell, nativeImage, globalShortcut } = require('electron');
 const path = require('path'), fs = require('fs'), os = require('os'), cp = require('child_process');
 if (!app.requestSingleInstanceLock()) { app.quit(); return; }
 let win, tray, quitting = false;
@@ -28,6 +28,10 @@ app.whenReady().then(() => {
 app.on('before-quit', () => { quitting = true; for (const p of procs.values()) { try { p.kill(); } catch {} } });
 app.on('window-all-closed', () => {});
 
+app.on('activate', () => {
+  if (win) show();
+});
+
 const norm = p => p.replace(/^~/, os.homedir());
 ipcMain.handle('fs.readFile', async (_, p, enc) => { const b = await fs.promises.readFile(norm(p)); return enc ? b.toString('utf8') : new Uint8Array(b); });
 ipcMain.handle('fs.writeFile', async (_, p, d, enc) => { await fs.promises.writeFile(norm(p), typeof d === 'string' ? d : Buffer.from(d), enc || undefined); return true; });
@@ -38,6 +42,18 @@ ipcMain.handle('os.platform', () => process.platform === 'win32' ? 'win32' : pro
 ipcMain.handle('os.homedir', () => os.homedir());
 ipcMain.handle('shell.openPath', async (_, p) => { const r = await shell.openPath(norm(p)); if (r) throw new Error(r); return true; });
 ipcMain.handle('win.show', () => { show(); return true; });
+ipcMain.handle('global-shortcut.register', (_, accelerator) => {
+  if (!accelerator) return false;
+  globalShortcut.unregisterAll();
+  return globalShortcut.register(accelerator, () => {
+    if (win && !win.isDestroyed()) win.webContents.send('voxa:toggle');
+  });
+});
+ipcMain.handle('global-shortcut.unregister', (_, accelerator) => {
+  if (accelerator) globalShortcut.unregister(accelerator);
+  else globalShortcut.unregisterAll();
+  return true;
+});
 ipcMain.handle('exec', (_, cmd, o) => new Promise(res => {
   cp.exec(cmd, { timeout: (o && o.timeout) || 60000, windowsHide: true, maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {
     res({ stdout: stdout || '', stderr: stderr || '', code: err ? (typeof err.code === 'number' ? err.code : 1) : 0 });
