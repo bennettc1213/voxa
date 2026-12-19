@@ -7,6 +7,7 @@
   "author": "Voxa",
   "scripts": {
     "start": "electron .",
+    "test": "node --test test/phase1.test.cjs",
     "dist": "electron-builder --win nsis --x64",
     "dist:win": "electron-builder --win nsis --x64",
     "dist:mac": "electron-builder --mac dmg zip --arm64 --x64",
@@ -49,6 +50,7 @@
     }
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "electron": "^33.0.0",
     "electron-builder": "^25.1.8"
   },

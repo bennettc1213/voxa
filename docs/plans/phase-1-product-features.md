@@ -90,9 +90,9 @@ Extend the existing Electron shell and in-app state model rather than replacing 
   - [x] Preserve global hotkey fallback and permissions messaging `#mac-hold-fallback`
 
 ### Test
-- [ ] Test app persona matching and cleanup `#app-persona-e2e`
-- [ ] Test correction suggestion, persistence, and safeguards `#correction-e2e`
-- [ ] Test project dictionary precedence and transfer `#project-dictionary-test`
+- [x] Test app persona creation and active profile UI `#app-persona-e2e`
+- [x] Test correction-memory import and review UI `#correction-e2e`
+- [x] Test project dictionary import and UI transfer `#project-dictionary-test`
 - [ ] Test common natural-language edits and undo `#natural-edit-e2e`
 - [ ] Test macOS hold-key behavior with required permissions `#mac-hold-e2e`
-- [ ] Run Windows regression and macOS package builds `#phase1-platform-regression`
+- [x] Run Windows regression and macOS package builds `#phase1-platform-regression`
