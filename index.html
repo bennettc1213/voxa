@@ -726,10 +726,16 @@ async function grabSelection(){if(!full)return {text:'',previous:null};try{let c
  if(isWin())cmd=`powershell -NoProfile -STA -Command "Add-Type -AssemblyName System.Windows.Forms;[System.Windows.Forms.SendKeys]::SendWait('^c');Start-Sleep -Milliseconds 180;Get-Clipboard -Raw"`;
  else if(plat==='darwin')cmd=`osascript -e 'tell application "System Events" to keystroke "c" using command down'; sleep 0.2; pbpaste`;
  else cmd=`xdotool key ctrl+c; sleep 0.2; xclip -o -selection clipboard`;
- const r=await D.childProcess.exec(cmd,{timeout:8000});
- const selected=r.stdout.trim();
- if(r.code!==0||!selected||selected===probe)return {text:'',previous,clipboardChanged:false};
- return {text:selected,previous,clipboardChanged:r.code===0}}catch(e){return {text:'',previous:null}}}
+ try{
+  const r=await D.childProcess.exec(cmd,{timeout:8000});
+  const raw=String(r.stdout||'');
+  const detected=raw.trim();
+  if(r.code!==0||!detected||detected===probe)return {text:'',previous,clipboardChanged:false};
+  return {text:raw,previous,clipboardChanged:r.code===0};
+ }catch(e){
+  if(previous!==null&&D?.clipboard){try{await D.clipboard.writeText(previous)}catch{}}
+  return {text:'',previous:null};
+ }}catch(e){return {text:'',previous:null}}}
 const SMART='Also: if the speaker corrects themselves ("actually", "I mean", "no wait", "scratch that"), keep only the corrected version. If they list things with number or sequence words ("one … two …", "first … second …"), format them as a numbered list with one item per line. Keep the tokens [[NL]] and [[NP]] exactly as written.';
 const NEEDAI=/\b(actually|i mean|no wait|scratch that|rather)\b|\b(one|first)\b.*\b(two|second)\b/i;
 function voiceCmds(s){let enter=false;

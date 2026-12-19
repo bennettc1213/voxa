@@ -71,6 +71,8 @@ Extend the existing Electron shell and in-app state model rather than replacing 
   - [x] Gate macOS hold-key support on arm64 and preserve global hotkey fallback `#arm64-key-fallback`
   - [-] Cross-app rewrite undo — unsafe and removed `#rewrite-undo-scope`
   - [x] Reject unchanged clipboard contents as an empty selection `#selection-detection`
+  - [x] Restore the clipboard on selection-probe failures `#selection-probe-cleanup`
+  - [x] Preserve whitespace in real selected text `#selection-whitespace`
 - [x] Add app-aware personas `#app-personas`
   - [x] Detect active app on Windows and macOS `#active-app-detection`
   - [x] Store profile prompts and app match rules `#persona-storage`
