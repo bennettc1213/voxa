@@ -73,6 +73,7 @@ Extend the existing Electron shell and in-app state model rather than replacing 
   - [x] Reject unchanged clipboard contents as an empty selection `#selection-detection`
   - [x] Restore the clipboard on selection-probe failures `#selection-probe-cleanup`
   - [x] Preserve whitespace in real selected text `#selection-whitespace`
+  - [x] Publish the macOS package in the key-listener-supported x64 architecture `#mac-x64-package`
 - [x] Add app-aware personas `#app-personas`
   - [x] Detect active app on Windows and macOS `#active-app-detection`
   - [x] Store profile prompts and app match rules `#persona-storage`

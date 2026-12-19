@@ -730,7 +730,10 @@ async function grabSelection(){if(!full)return {text:'',previous:null};try{let c
   const r=await D.childProcess.exec(cmd,{timeout:8000});
   const raw=String(r.stdout||'');
   const detected=raw.trim();
-  if(r.code!==0||!detected||detected===probe)return {text:'',previous,clipboardChanged:false};
+  if(r.code!==0||!detected||detected===probe){
+   if(previous!==null&&D?.clipboard){try{await D.clipboard.writeText(previous)}catch{}}
+   return {text:'',previous:null,clipboardChanged:false};
+  }
   return {text:raw,previous,clipboardChanged:r.code===0};
  }catch(e){
   if(previous!==null&&D?.clipboard){try{await D.clipboard.writeText(previous)}catch{}}

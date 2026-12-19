@@ -17,10 +17,6 @@ function macKeyName(code){
 
 function ensureMacKeyListener(){
  if(process.platform!=='darwin'||macKeyListener)return macKeyListener;
-  if(process.arch==='arm64'){
-   console.error('macOS hold-key listener is unavailable for arm64 in this build');
-   return null;
-  }
  try{
   const {GlobalKeyboardListener}=require('node-global-key-listener');
   macKeyListener=new GlobalKeyboardListener();
