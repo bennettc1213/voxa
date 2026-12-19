@@ -21,9 +21,20 @@ Hold to talk · Hands-free (double-tap to lock) · Auto clean-up · Backtrack ("
 
 Closing the window keeps Voxa running in the system tray. Right-click the tray icon to quit.
 
+## Run fully local (no API key)
+
+Voxa can transcribe and clean up entirely on your machine:
+
+1. **Local Whisper.** In Settings pick **Local Whisper** and press **Detect local Whisper**. Voxa looks for:
+   - **whisper.cpp** — a `whisper-cli` binary on your PATH with a `ggml-*.bin` model in `~/whisper`, `~/whisper.cpp/models` or `~/.cache/whisper.cpp`, or
+   - **faster-whisper** — `pip install faster-whisper` plus any Whisper model already in your Hugging Face cache (or run `huggingface-cli download Systran/faster-whisper-base`).
+
+   It fills in the Local command for you and writes a small helper to your Voxa folder. Any other command that prints a transcript and accepts `{file}` (16 kHz WAV) keeps working too.
+2. **Local AI clean-up + Command Mode (optional).** Install [Ollama](https://ollama.com), pull a chat model (`ollama pull qwen2.5:7b`), then in Settings press **Detect Ollama**. That fills the endpoint (`http://127.0.0.1:11434/v1/chat/completions`) and picks a model. Any OpenAI-compatible `/v1/chat/completions` server works — LM Studio, llama.cpp server, vLLM. Without it, Local Whisper still works with plain regex clean-up.
+
 ## Privacy
 
-Voxa runs on your PC. Audio is sent to Groq only to be transcribed, using your own key.
+Voxa runs on your PC. With the Groq engine, audio is sent to Groq only to be transcribed, using your own key. With Local Whisper (and an optional local AI endpoint) nothing leaves your device.
 
 ## Build it yourself
 

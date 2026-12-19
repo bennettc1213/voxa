@@ -206,6 +206,9 @@ label.f small{font-weight:400;color:var(--mute);font-size:14px}
 .perm{display:flex;flex-wrap:wrap;gap:8px;grid-column:1/-1}
 .perm span{font-size:14px;padding:6px 10px;border-radius:99px;background:var(--plane)}
 .btnrow{display:flex;gap:8px;flex-wrap:wrap;grid-column:1/-1;margin-top:10px}
+.inline{display:flex;gap:8px;align-items:center}
+.inline input{flex:1;width:auto;min-width:0}
+.inline button{white-space:nowrap;flex:none}
 code{font-size:13px;background:var(--plane);padding:2px 6px;border-radius:6px;overflow-wrap:anywhere}
 @media(max-width:600px){.set{grid-template-columns:1fr}}
 </style>
@@ -219,15 +222,22 @@ code{font-size:13px;background:var(--plane);padding:2px 6px;border-radius:6px;ov
       <option value="builtin">Claude built-in dictation (in Claude's window only)</option>
     </select></label>
     <label class="f">Groq API key<small>Free at console.groq.com → API Keys. Stored only in your Voxa folder.</small><input id="groqKey" type="password" autocomplete="off" placeholder="gsk_…"></label>
-    <label class="f" style="grid-column:1/-1">Local command<small>Any command that prints the transcript. <code>{file}</code> is replaced by the recording (16 kHz WAV).</small><input id="localCmd"></label>
+    <label class="f" style="grid-column:1/-1">Local command<small>Any command that prints the transcript. <code>{file}</code> is replaced by the recording (16 kHz WAV).</small>
+      <div class="inline"><input id="localCmd"><button type="button" id="detectLocal">Detect local Whisper</button></div>
+      <small id="localHint"></small></label>
     <label class="f">Language<select id="lang"><option value="en">English</option><option value="es">Spanish</option><option value="fr">French</option><option value="de">German</option><option value="pt">Portuguese</option><option value="ko">Korean</option><option value="ja">Japanese</option><option value="zh">Chinese</option><option value="auto">Auto-detect</option></select></label>
+    <h2>Local AI (optional)</h2>
+    <label class="f">Chat endpoint<small>OpenAI-compatible chat URL used for AI clean-up and Command Mode with Local Whisper. Ollama: <code>http://127.0.0.1:11434/v1/chat/completions</code></small><input id="aiUrl" placeholder="http://127.0.0.1:11434/v1/chat/completions"></label>
+    <label class="f">Chat model<small>Any model served there, e.g. qwen2.5:7b. Leave both empty for plain clean-up without a model.</small>
+      <div class="inline"><input id="aiModel" list="aiModels" placeholder="qwen2.5:7b"><button type="button" id="detectOllama">Detect Ollama</button></div>
+      <datalist id="aiModels"></datalist><small id="aiHint"></small></label>
     <h2>Behaviour</h2>
     <label class="f">Talk key<small>Click the box, then press and hold the key you want (or a combo like Ctrl + Alt) and let go. Hold it to talk, release to paste at your cursor. A normal key like [ or F9 won't type while Voxa is running.</small><button type="button" id="keyCap" style="text-align:left"></button></label>
     <label class="f">Microphone<small>Which mic Voxa listens to when you hold the key. Plugged one in? Press Refresh microphones below.</small><select id="micSel"><option value="">System default</option></select></label>
     <div>
       <label class="tog"><input type="checkbox" id="hands">Hands-free: double-tap the talk key to lock recording on, tap once to stop</label>
       <label class="tog"><input type="checkbox" id="autoPaste">Paste into the active app</label>
-      <label class="tog"><input type="checkbox" id="aiClean">AI clean-up with Claude</label>
+      <label class="tog"><input type="checkbox" id="aiClean">AI clean-up &amp; Command Mode (cloud or local AI)</label>
       <label class="tog"><input type="checkbox" id="notify">Notify when text is pasted</label>
     </div>
     <h2>Usage</h2>
@@ -261,7 +271,7 @@ const MODES=[
  {id:'raw',n:'Raw',d:'Exactly what the engine heard. No AI.',p:''}];
 const isWin=()=>plat==='win32';
 let D=null,sample=null,dict=null,plat='',home='',dir='',full=false,engineOk=false,regKey='';
-let st={cfg:{engine:'groq',groqKey:'',localCmd:'whisper-cli -m "%USERPROFILE%\\whisper\\ggml-base.en.bin" -f "{file}" -nt -np',hotkey:'CmdOrCtrl+Shift+Space',holdKeys:['ControlLeft','AltLeft'],mic:'',mode:'clean',autoPaste:true,aiClean:true,notify:false,custom:'Write like a confident founder: short sentences, no fluff.',wake:'Voxa',lang:'en',hands:true},hist:[],dict:[{from:'claude code',to:'Claude Code'},{from:'n eight n',to:'n8n'},{from:'go high level',to:'GoHighLevel'}],snips:[{trigger:'my booking link',text:'You can grab a time that works for you here: https://cal.com/your-link'}]};
+let st={cfg:{engine:'groq',groqKey:'',localCmd:'whisper-cli -m "%USERPROFILE%\\whisper\\ggml-base.en.bin" -f "{file}" -nt -np',aiUrl:'',aiModel:'',hotkey:'CmdOrCtrl+Shift+Space',holdKeys:['ControlLeft','AltLeft'],mic:'',mode:'clean',autoPaste:true,aiClean:true,notify:false,custom:'Write like a confident founder: short sentences, no fluff.',wake:'Voxa',lang:'en',hands:true},hist:[],dict:[{from:'claude code',to:'Claude Code'},{from:'n eight n',to:'n8n'},{from:'go high level',to:'GoHighLevel'}],snips:[{trigger:'my booking link',text:'You can grab a time that works for you here: https://cal.com/your-link'}]};
 let phase='idle',t0=0,rec=null,liveTxt='',finals='';
 
 /* ---------- storage ---------- */
@@ -312,9 +322,10 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-dx]'),b=e.
 $('#dictAdd').onsubmit=e=>{e.preventDefault();st.dict.unshift({from:$('#dFrom').value.trim(),to:$('#dTo').value.trim()});$('#dFrom').value=$('#dTo').value='';save();renderRows()};
 $('#snipAdd').onsubmit=e=>{e.preventDefault();st.snips.unshift({trigger:$('#sTrig').value.trim(),text:$('#sText').value});$('#sTrig').value=$('#sText').value='';save();renderRows()};
 function bindSettings(){const c=st.cfg;
- for(const k of ['engine','groqKey','localCmd','lang','wake'])$('#'+k).value=c[k];
+ for(const k of ['engine','groqKey','localCmd','lang','wake','aiUrl','aiModel'])$('#'+k).value=c[k];
  $('#customTxt').value=c.custom;$('#autoPaste').checked=c.autoPaste;$('#aiClean').checked=c.aiClean;$('#notify').checked=c.notify;$('#hands').checked=c.hands!==false;$('#wakeEx').textContent=c.wake;
- for(const k of ['engine','groqKey','localCmd','lang','wake'])$('#'+k).onchange=()=>{c[k]=$('#'+k).value.trim();save();$('#wakeEx').textContent=c.wake;status()};
+ for(const k of ['engine','groqKey','localCmd','lang','wake','aiUrl','aiModel'])$('#'+k).onchange=()=>{if(k==='aiUrl')$('#'+k).value=normAiUrl($('#'+k).value);c[k]=$('#'+k).value.trim();if(k==='aiUrl'||k==='aiModel')for(const key in fails)delete fails[key];save();$('#wakeEx').textContent=c.wake;status()};
+ $('#detectLocal').onclick=detectLocal;$('#detectOllama').onclick=detectOllama;
  
  $('#customTxt').onchange=()=>{c.custom=$('#customTxt').value;save()};
  for(const k of ['autoPaste','aiClean','notify'])$('#'+k).onchange=()=>{c[k]=$('#'+k).checked;save()};$('#hands').onchange=()=>{c.hands=$('#hands').checked;save();startWatcher()}
@@ -632,6 +643,64 @@ async function transcribe(wav){const c=st.cfg;let f=wav.path;if(!f){f=dir+'/rec.
  if(r.code!==0&&!r.stdout.trim())throw new Error((r.stderr||'Local command failed').slice(0,200));
  return r.stdout.replace(/\[[\d:.\s\->]+\]/g,'').replace(/\s+/g,' ').trim()}
 
+/* ---------- local whisper + local AI auto-detect ---------- */
+const LOCAL_PY = `import argparse, sys, wave
+ap = argparse.ArgumentParser()
+ap.add_argument("audio")
+ap.add_argument("--model", default="base")
+ap.add_argument("--lang", default="en")
+ap.add_argument("--local-files-only", action="store_true")
+a = ap.parse_args()
+try:
+    import numpy as np
+    from faster_whisper import WhisperModel
+except Exception as e:
+    print("faster-whisper is not installed for this Python (pip install faster-whisper): " + str(e), file=sys.stderr)
+    sys.exit(2)
+with wave.open(a.audio, "rb") as w:
+    if w.getframerate() != 16000 or w.getnchannels() != 1 or w.getsampwidth() != 2:
+        print("expected 16 kHz mono 16-bit WAV", file=sys.stderr)
+        sys.exit(2)
+    pcm = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16)
+audio = pcm.astype(np.float32) / 32768.0
+model = WhisperModel(a.model, device="cpu", compute_type="int8", local_files_only=a.local_files_only)
+lang = None if a.lang in ("", "auto") else a.lang
+segments, _info = model.transcribe(audio, language=lang, beam_size=5, vad_filter=True)
+print(" ".join(s.text.strip() for s in segments).strip())
+`;
+const modelScore=n=>{const s=String(n).toLowerCase();let sc=0;if(/large-v3-turbo|turbo/.test(s))sc+=60;else if(/large/.test(s))sc+=50;else if(/medium/.test(s))sc+=40;else if(/small/.test(s))sc+=30;else if(/base/.test(s))sc+=20;else if(/tiny/.test(s))sc+=10;if(/faster-whisper/.test(s))sc+=3;if(/int8|float16/.test(s))sc+=2;return sc};
+async function execOut(cmd,timeout){try{const r=await D.childProcess.exec(cmd,{timeout:timeout||8000});return {ok:r.code===0,out:(r.stdout||'').trim(),err:(r.stderr||'').trim()}}catch(e){return {ok:false,out:'',err:String(e.message||e)}}}
+async function findExe(names){for(const n of names){const r=await execOut(isWin()?`where ${n}`:`command -v ${n}`,5000);if(r.ok&&r.out)return r.out.split(/\r?\n/)[0].trim()}return ''}
+async function findGgmlModel(){const dirs=[home+'/whisper',home+'/whisper.cpp/models',home+'/whisper/models',home+'/whisper.cpp',home+'/.cache/whisper.cpp',dir];let best=null;const seen=new Set();
+ for(const d of dirs){if(!d||seen.has(d))continue;seen.add(d);let names=[];try{names=await D.fs.readdir(d)}catch{}
+  for(const n of names){if(!/^ggml.*\.bin$/i.test(n))continue;const p=d+'/'+n;let ok=false;try{ok=(await D.fs.stat(p)).size>1024*1024}catch{}if(!ok)continue;const sc=modelScore(n)+5;if(!best||sc>best.sc)best={path:p,name:n,sc}}}
+ return best}
+async function findFasterWhisper(){for(const py of (isWin()?['python','py -3','python3']:['python3','python'])){const r=await execOut(`${py} -c "import faster_whisper,sys;print(sys.executable)"`,20000);if(r.ok&&r.out){const exe=r.out.split(/\r?\n/).pop().trim();if(exe)return exe}}return ''}
+async function findCachedCt2Models(){const hub=home+'/.cache/huggingface/hub';let names=[];try{names=await D.fs.readdir(hub)}catch{return []}const out=[];
+ for(const n of names){if(!n.startsWith('models--'))continue;const rest=n.slice(8);const i=rest.indexOf('--');if(i<0)continue;const repo=rest.slice(0,i)+'/'+rest.slice(i+2);if(!/whisper/i.test(repo)||/mlx/i.test(repo))continue;
+  let snaps=[];try{snaps=await D.fs.readdir(hub+'/'+n+'/snapshots')}catch{}
+  for(const sn of snaps){let ok=false;try{ok=(await D.fs.stat(hub+'/'+n+'/snapshots/'+sn+'/model.bin')).size>1024*1024}catch{}if(ok){out.push(repo);break}}}
+ return out.sort((a,b)=>modelScore(b)-modelScore(a))}
+async function findLocalWhisper(){const lang=st.cfg.lang||'en',l=(lang==='auto'?'auto':lang),q=p=>'"'+wp(p)+'"';
+ const wc=await findExe(['whisper-cli','whisper-cpp']);
+ if(wc){const m=await findGgmlModel();if(m)return {cmd:`${q(wc)} -m ${q(m.path)} -f "{file}" -nt -np -l ${l}`,what:'whisper.cpp ('+m.name+')'}}
+ const py=await findFasterWhisper();
+ if(py){const models=await findCachedCt2Models();if(models.length){try{await D.fs.writeFile(dir+'/local-whisper.py',LOCAL_PY,'utf8')}catch(e){log('cannot write local-whisper.py: '+e.message)}
+  return {cmd:`${q(py)} ${q(dir+'/local-whisper.py')} "{file}" --model ${models[0]} --lang ${l} --local-files-only`,what:'faster-whisper ('+models[0]+')'}}}
+ return null}
+async function detectLocal(){$('#localHint').textContent='Scanning for local Whisper…';
+ try{const r=await findLocalWhisper();if(!r){$('#localHint').textContent='No local Whisper found. Install whisper.cpp (e.g. brew install whisper-cpp) with a ggml model, or run pip install faster-whisper; then press Detect again.';return}
+  st.cfg.localCmd=r.cmd;save();bindSettings();status();$('#localHint').textContent='Found '+r.what+'. Command filled in — press your talk key to try it.';toast('Local Whisper ready: '+r.what)}
+ catch(e){$('#localHint').textContent='Detection failed: '+(e.message||e)}}
+function normAiUrl(u){u=String(u||'').trim().replace(/\/+$/,'');if(!u)return '';if(/\/v1$/.test(u))return u+'/chat/completions';if(/^https?:\/\/[^/]+$/i.test(u))return u+'/v1/chat/completions';return u}
+async function detectOllama(){const hint=$('#aiHint');hint.textContent='Checking Ollama at 127.0.0.1:11434…';
+ const base='http://127.0.0.1:11434';const r=await execOut(`curl -s -S --max-time 3 ${base}/api/tags`,6000);let names=[];
+ try{names=((JSON.parse(r.out)||{}).models||[]).map(m=>m.name).filter(n=>!/embed|minilm|bge/i.test(n))}catch{}
+ if(!names.length){hint.textContent='Ollama not reachable. Start it (ollama serve), pull a model (e.g. ollama pull qwen2.5:7b), or enter another OpenAI-compatible endpoint.';return}
+ $('#aiModels').innerHTML=names.map(n=>`<option value="${esc(n)}"></option>`).join('');const c=st.cfg;
+ if(!c.aiUrl)c.aiUrl=base+'/v1/chat/completions';if(!c.aiModel||!names.includes(c.aiModel))c.aiModel=names[0];
+ for(const k in fails)delete fails[k];save();bindSettings();hint.textContent='Found '+names.length+' model'+(names.length>1?'s':'')+': '+names.join(', ')+'.';toast('Local AI ready: '+c.aiModel)}
+
 /* ---------- start / stop ---------- */
 async function toggle(fromClick){if(phase==='busy')return;if(phase==='rec')return stop();return start(fromClick)}
 async function start(fromClick){const c=st.cfg;
@@ -660,7 +729,17 @@ async function groqChat(prompt,big){const c=st.cfg,model=big?'openai/gpt-oss-120
  let j;try{j=JSON.parse(r.stdout)}catch{fails[model]=(fails[model]||0)+1;throw new Error('bad reply from Groq')}
  const t=j.choices?.[0]?.message?.content;if(!t){fails[model]=(fails[model]||0)+1;throw new Error(j.error?.message||'empty reply')}
  return t.trim()}
-async function ai(prompt,big){try{const t=await groqChat(prompt,big);if(t)return t}catch(e){log('fast cleanup failed: '+e.message)}
+async function localChat(prompt,big){const c=st.cfg;
+ if(!c.aiUrl||!c.aiModel||!full)return null;
+ const k='local:'+c.aiModel;if((fails[k]||0)>=2)return null;
+ const f=dir+'/ai.json';await D.fs.writeFile(f,JSON.stringify({model:c.aiModel,temperature:0.2,stream:false,messages:[{role:'user',content:prompt}]}),'utf8');
+ const r=await D.childProcess.exec(`curl -s -S --max-time 90 -X POST "${c.aiUrl.replace(/"/g,'')}" -H "Content-Type: application/json" --data-binary "@${wp(f)}"`,{timeout:95000});
+ let j;try{j=JSON.parse(r.stdout)}catch{fails[k]=(fails[k]||0)+1;throw new Error('bad reply from local AI')}
+ const t=j.choices?.[0]?.message?.content;if(!t){fails[k]=(fails[k]||0)+1;throw new Error(j.error?.message||j.error||'empty reply from local AI')}
+ return String(t).trim()}
+async function ai(prompt,big){const c=st.cfg;
+ if(c.engine==='groq'){try{const t=await groqChat(prompt,big);if(t)return t}catch(e){log('fast cleanup failed: '+e.message)}}
+ if(c.engine!=='builtin'&&c.aiUrl&&c.aiModel){try{const t=await localChat(prompt,big);if(t)return t}catch(e){log('local cleanup failed: '+e.message)}}
  if(!sample)return null;try{const r=await sample(prompt,{modelTier:'quick'});return r.text.trim()}catch(e){if(e?.code==='not_granted')sample=null;console.warn(e);return null}}
 async function grabSelection(){if(!full)return '';try{let cmd;
  if(isWin())cmd=`powershell -NoProfile -STA -Command "Set-Clipboard -Value ' ';Add-Type -AssemblyName System.Windows.Forms;[System.Windows.Forms.SendKeys]::SendWait('^c');Start-Sleep -Milliseconds 180;Get-Clipboard -Raw"`;
@@ -678,7 +757,7 @@ async function finish(raw,secs,t1){const c=st.cfg;let out;const tf=performance.n
  const wk=new RegExp('^\\s*(hey|ok|okay)[,]?\\s+'+c.wake.replace(/[^\w]/g,'')+'[,.!]?\\s*','i');
  if(wk.test(raw)){const ins=raw.replace(wk,'');setState('Thinking…');const sel=await grabSelection();
   out=await ai(sel?`You are a writing assistant inside a dictation app. Apply this spoken instruction to the selected text and return ONLY the rewritten text, nothing else.\nInstruction: ${ins}\nSelected text:\n"""${sel}"""`:`You are a writing assistant inside a dictation app. Do what this spoken instruction asks and return ONLY the text to insert at the cursor, nothing else (no preamble, no quotes).\nInstruction: ${ins}`,true);
-  if(out==null){phase='idle';ui();toast(c.engine==='groq'?'Command Mode could not reach Groq. Check your key and try again.':'Command Mode needs the Groq engine. Pick it in Settings.');return}}
+  if(out==null){phase='idle';ui();toast(c.engine==='groq'?'Command Mode could not reach Groq. Check your key and try again.':(c.aiUrl&&c.aiModel?'Command Mode could not reach your local AI. Check that it is running and the model name is right.':'Command Mode needs Groq or a local AI model. Add one in Settings.'));return}}
  else{const vc=voiceCmds(raw);enter=vc.enter;let s=applySnips(applyDict(vc.s));s=s.replace(/(\[\[N[PL]\]\]\s*)+$/,m=>{trail=m.includes('NP')?'\n\n':'\n';return ''});const m=MODES.find(x=>x.id===c.mode);
   if(c.mode==='raw'||!c.aiClean||(c.mode==='clean'&&words(s)<7&&!NEEDAI.test(s)))out=c.mode==='raw'?s:basic(s);
   else{setState('Polishing…');const instr=c.mode==='custom'?c.custom:m.p;const terms=st.dict.map(d=>d.to).join(', ');
