@@ -2,8 +2,10 @@ const { ipcRenderer: ipc } = require('electron');
 const inv = (c, ...a) => ipc.invoke(c, ...a);
 const handlers = new Map();
 let globalToggleHandler = null;
+let holdKeyHandler = null;
 ipc.on('proc', (_, id, ch, v) => { const h = handlers.get(id); if (!h) return; (h[ch] || []).forEach(f => { try { f(v); } catch (e) { console.error(e); } }); if (ch === 'exit') handlers.delete(id); });
 ipc.on('voxa:toggle', () => { if (globalToggleHandler) globalToggleHandler(); });
+ipc.on('voxa:hold', (_, state) => { if (holdKeyHandler) holdKeyHandler(state); });
 function mk(id) {
   const h = { stdout: [], stderr: [], error: [], exit: [] }; handlers.set(id, h);
   const em = ch => ({ on: (ev, f) => { if (ev === 'data') h[ch].push(f); } });
@@ -24,6 +26,7 @@ const desktop = {
         stdin: { write: async d => inv('proc.write', await pend, d) }, on: (ev, f) => h[ev] && h[ev].push(f), kill: async () => inv('proc.kill', await pend) }; }
   },
   os: { platform: () => inv('os.platform'), homedir: () => inv('os.homedir') },
+  activeApp: () => inv('active-app'),
   shell: { openPath: p => inv('shell.openPath', p) },
   permissions: { state: async k => (k ? 'denied' : { 'full-access': 'granted' }), request: noop, manage: noop },
   window: { show: () => inv('win.show'), setOptions: noop },
@@ -36,6 +39,10 @@ const desktop = {
       globalToggleHandler = null;
       return inv('global-shortcut.unregister', accelerator);
     }
+  },
+  holdKey: {
+    register: (codes, fn) => { holdKeyHandler=fn||null; return inv('hold-key.register', codes); },
+    unregister: () => { holdKeyHandler=null; return inv('hold-key.unregister'); }
   },
   app: { dock: { setIcon: noop } },
   Menu: { setApplicationMenu: noop },

@@ -174,6 +174,14 @@ label.f small{font-weight:400;color:var(--mute);font-size:14px}
 <section class="view" id="v-style">
   <div class="head"><h1>Style</h1><p class="mute small" style="margin:0">How Voxa rewrites what you say before it pastes.</p></div>
   <div class="modes" id="modes"></div>
+  <h2>App profiles</h2>
+  <p class="mute small">Choose a default writing style for a specific app. Voxa detects the active app locally.</p>
+  <div class="add" id="personaAdd">
+    <input id="pApp" placeholder="App name or bundle ID (e.g. Cursor)" required>
+    <select id="pMode"><option value="clean">Clean</option><option value="email">Email</option><option value="chat">Chat</option><option value="prompt">AI prompt</option><option value="notes">Notes</option><option value="custom">Custom</option><option value="raw">Raw</option></select>
+    <button type="button" id="pSave">Save profile</button>
+  </div>
+  <div class="rows" id="personaRows"></div>
   <label class="f">Custom style instructions<small>Used when the Custom style is picked.</small><textarea id="customTxt" rows="4"></textarea></label>
   <label class="f">Wake phrase name<small>Start with “Hey <span id="wakeEx">Voxa</span>, …” to give a command instead of dictating. Select text first and Voxa rewrites it in place.</small><input id="wake"></label>
 </section>
@@ -190,6 +198,14 @@ label.f small{font-weight:400;color:var(--mute);font-size:14px}
   <div class="head"><h1>Dictionary</h1><p class="mute small" style="margin:0">Names and terms Voxa should always spell your way.</p></div>
   <form class="add" id="dictAdd"><input id="dFrom" placeholder="Heard as (e.g. claude code)" required><input id="dTo" placeholder="Write as (e.g. Claude Code)" required><button>Add word</button></form>
   <div class="rows" id="dictRows"></div>
+  <h2>Project dictionary</h2>
+  <p class="mute small">Project entries are checked before personal entries. They stay in this local Voxa profile.</p>
+  <form class="add" id="projectDictAdd"><input id="pdFrom" placeholder="Project term heard as" required><input id="pdTo" placeholder="Write exactly as" required><button>Add project word</button></form>
+  <div class="rows" id="projectDictRows"></div>
+  <h2>Correction memory</h2>
+  <p class="mute small">Review confirmations Voxa detects from phrases such as “actually” or “I mean.”</p>
+  <div class="rows" id="correctionRows"></div>
+  <div class="btnrow"><button type="button" id="dictExport">Export dictionaries</button><button type="button" id="dictImport">Import dictionaries</button><input type="file" id="dictFile" accept="application/json" hidden></div>
 </section>
 
 <section class="view" id="v-snips">
@@ -261,7 +277,7 @@ const MODES=[
  {id:'raw',n:'Raw',d:'Exactly what the engine heard. No AI.',p:''}];
 const isWin=()=>plat==='win32';
 let D=null,sample=null,dict=null,plat='',home='',dir='',full=false,engineOk=false,regKey='';
-let st={cfg:{engine:'groq',groqKey:'',localCmd:'whisper-cli -m "%USERPROFILE%\\whisper\\ggml-base.en.bin" -f "{file}" -nt -np',hotkey:'CmdOrCtrl+Shift+Space',holdKeys:['ControlLeft','AltLeft'],mic:'',mode:'clean',autoPaste:true,aiClean:true,notify:false,custom:'Write like a confident founder: short sentences, no fluff.',wake:'Voxa',lang:'en',hands:true},hist:[],dict:[{from:'claude code',to:'Claude Code'},{from:'n eight n',to:'n8n'},{from:'go high level',to:'GoHighLevel'}],snips:[{trigger:'my booking link',text:'You can grab a time that works for you here: https://cal.com/your-link'}]};
+let st={cfg:{engine:'groq',groqKey:'',localCmd:'whisper-cli -m "%USERPROFILE%\\whisper\\ggml-base.en.bin" -f "{file}" -nt -np',hotkey:'CmdOrCtrl+Shift+Space',holdKeys:['ControlLeft','AltLeft'],mic:'',mode:'clean',autoPaste:true,aiClean:true,notify:false,custom:'Write like a confident founder: short sentences, no fluff.',wake:'Voxa',lang:'en',hands:true},hist:[],dict:[{from:'claude code',to:'Claude Code'},{from:'n eight n',to:'n8n'},{from:'go high level',to:'GoHighLevel'}],projectDict:[],corrections:[],profiles:[{app:'Cursor',mode:'prompt'},{app:'Slack',mode:'chat'},{app:'Messages',mode:'chat'},{app:'Mail',mode:'email'}],snips:[{trigger:'my booking link',text:'You can grab a time that works for you here: https://cal.com/your-link'}]};
 let phase='idle',t0=0,rec=null,liveTxt='',finals='';
 
 /* ---------- storage ---------- */
@@ -272,7 +288,10 @@ function save(){clearTimeout(saveT);saveT=setTimeout(async()=>{const j=JSON.stri
 async function load(){let j=null;
  if(full&&dir){try{j=await D.fs.readFile(dir+'/voxa-data.json','utf8')}catch{}}
  if(!j){try{j=localStorage.getItem('voxa')}catch{}}
- if(j){try{const o=JSON.parse(j);st={...st,...o,cfg:{...st.cfg,...o.cfg}}}catch{}}}
+ if(j){try{const o=JSON.parse(j);st={...st,...o,cfg:{...st.cfg,...o.cfg}};
+  if(!Array.isArray(st.projectDict))st.projectDict=[];
+  if(!Array.isArray(st.corrections))st.corrections=[];
+  if(!Array.isArray(st.profiles))st.profiles=[]}catch{}}}
 
 /* ---------- UI ---------- */
 $('#nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;$$('#nav button').forEach(x=>x.setAttribute('aria-current',x===b));$$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.v));if(b.dataset.v==='history')renderHist()};
@@ -294,23 +313,35 @@ function renderStats(){renderUsage();
  const saved=Math.max(0,st.hist.reduce((a,h)=>a+h.words/40-h.secs/60,0));$('#sSaved').textContent=saved>=60?(saved/60).toFixed(1)+'h':Math.round(saved)+'m';
  $('#sCount').textContent=st.hist.length}
 function when(t){const d=new Date(t);return d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+' · '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}
-function entryHTML(h){const m=MODES.find(x=>x.id===h.mode);return `<div class="entry"><p>${esc(h.out)}</p><div class="acts"><button data-copy="${h.t}">Copy</button><button data-del="${h.t}" aria-label="Delete">✕</button></div><div class="meta">${esc(when(h.t))} · ${esc(m?m.n:h.mode)} · ${h.words} words · ${h.secs.toFixed(1)}s</div></div>`}
+function entryHTML(h){const m=MODES.find(x=>x.id===h.mode);const undo=st.rewriteLast?.t===h.t?'<button data-undo="'+h.t+'">Undo rewrite</button>':'';return `<div class="entry"><p>${esc(h.out)}</p><div class="acts"><button data-copy="${h.t}">Copy</button>${undo}<button data-del="${h.t}" aria-label="Delete">✕</button></div><div class="meta">${esc(when(h.t))} · ${esc(m?m.n:h.mode)} · ${h.words} words · ${h.secs.toFixed(1)}s</div></div>`}
 function renderRecent(){const r=st.hist.slice(0,4);$('#recent').innerHTML=r.length?r.map(entryHTML).join(''):'<div class="empty">Nothing yet. Your first dictation shows up here.</div>';renderStats()}
 function renderHist(){const q=$('#q').value.toLowerCase();const r=st.hist.filter(h=>!q||h.out.toLowerCase().includes(q)||h.raw.toLowerCase().includes(q));$('#hist').innerHTML=r.length?r.map(entryHTML).join(''):'<div class="empty">'+(q?'No matches.':'No history yet.')+'</div>'}
 $('#q').oninput=renderHist;
-document.addEventListener('click',async e=>{const c=e.target.closest('[data-copy]'),d=e.target.closest('[data-del]');
+document.addEventListener('click',async e=>{const c=e.target.closest('[data-copy]'),d=e.target.closest('[data-del]'),u=e.target.closest('[data-undo]');
  if(c){const h=st.hist.find(x=>x.t==c.dataset.copy);try{await navigator.clipboard.writeText(h.out);c.textContent='Copied'}catch{c.textContent='Select & copy'}setTimeout(()=>c.textContent='Copy',1400)}
+ if(u&&st.rewriteLast){await paste(st.rewriteLast.before);st.rewriteLast=null;save();renderRecent();renderHist();toast('Rewrite undone')}
  if(d){st.hist=st.hist.filter(x=>x.t!=d.dataset.del);save();renderRecent();renderHist()}});
 function renderChips(){$('#chips').innerHTML=MODES.map(m=>`<button class="chip" data-mode="${m.id}" aria-pressed="${st.cfg.mode===m.id}">${m.n}</button>`).join('');
  $('#modes').innerHTML=MODES.map(m=>`<button class="mode" data-mode="${m.id}" aria-pressed="${st.cfg.mode===m.id}"><b>${m.n}</b><span>${m.d}</span></button>`).join('')}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;st.cfg.mode=b.dataset.mode;save();renderChips();setTray()});
 function renderRows(){
  $('#dictRows').innerHTML=st.dict.map((d,i)=>`<div class="row"><input value="${esc(d.from)}" data-d="${i}" data-k="from"><input value="${esc(d.to)}" data-d="${i}" data-k="to"><button data-dx="${i}">Remove</button></div>`).join('')||'<div class="empty">No words yet.</div>';
- $('#snipRows').innerHTML=st.snips.map((d,i)=>`<div class="row"><input value="${esc(d.trigger)}" data-s="${i}" data-k="trigger"><input value="${esc(d.text)}" data-s="${i}" data-k="text"><button data-sx="${i}">Remove</button></div>`).join('')||'<div class="empty">No snippets yet.</div>'}
-document.addEventListener('change',e=>{const t=e.target;if(t.dataset.d){st.dict[t.dataset.d][t.dataset.k]=t.value;save()}if(t.dataset.s){st.snips[t.dataset.s][t.dataset.k]=t.value;save()}});
-document.addEventListener('click',e=>{const a=e.target.closest('[data-dx]'),b=e.target.closest('[data-sx]');if(a){st.dict.splice(+a.dataset.dx,1);save();renderRows()}if(b){st.snips.splice(+b.dataset.sx,1);save();renderRows()}});
+ $('#projectDictRows').innerHTML=st.projectDict.map((d,i)=>`<div class="row"><input value="${esc(d.from)}" data-pd="${i}" data-k="from"><input value="${esc(d.to)}" data-pd="${i}" data-k="to"><button data-pdx="${i}">Remove</button></div>`).join('')||'<div class="empty">No project words yet.</div>';
+ $('#correctionRows').innerHTML=(st.corrections||[]).map((c,i)=>`<div class="row"><input value="${esc(c.from)}" data-cr="${i}" data-k="from"><input value="${esc(c.to)}" data-cr="${i}" data-k="to"><button data-crx="${i}">${c.pending?'Confirm':c.enabled===false?'Enable':'Disable'}</button><button data-crdx="${i}">Remove</button></div>`).join('')||'<div class="empty">No remembered corrections yet.</div>';
+ $('#snipRows').innerHTML=st.snips.map((d,i)=>`<div class="row"><input value="${esc(d.trigger)}" data-s="${i}" data-k="trigger"><input value="${esc(d.text)}" data-s="${i}" data-k="text"><button data-sx="${i}">Remove</button></div>`).join('')||'<div class="empty">No snippets yet.</div>';
+ renderPersonas()}
+function renderPersonas(){
+ const el=$('#personaRows');if(!el)return;
+ el.innerHTML=(st.profiles||[]).map((p,i)=>`<div class="row"><input value="${esc(p.app)}" data-pr="${i}" data-k="app"><select data-pr="${i}" data-k="mode">${MODES.map(m=>`<option value="${m.id}" ${p.mode===m.id?'selected':''}>${m.n}</option>`).join('')}</select><button data-prx="${i}">Remove</button></div>`).join('')||'<div class="empty">No app profiles yet.</div>'}
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.d){st.dict[t.dataset.d][t.dataset.k]=t.value;save()}if(t.dataset.pd){st.projectDict[t.dataset.pd][t.dataset.k]=t.value;save()}if(t.dataset.pr){st.profiles[t.dataset.pr][t.dataset.k]=t.value;save()}if(t.dataset.cr){st.corrections[t.dataset.cr][t.dataset.k]=t.value;save()}if(t.dataset.s){st.snips[t.dataset.s][t.dataset.k]=t.value;save()}});
+document.addEventListener('click',e=>{const a=e.target.closest('[data-dx]'),b=e.target.closest('[data-sx]'),pd=e.target.closest('[data-pdx]'),pr=e.target.closest('[data-prx]'),cr=e.target.closest('[data-crx]'),crd=e.target.closest('[data-crdx]');if(a){st.dict.splice(+a.dataset.dx,1);save();renderRows()}if(pd){st.projectDict.splice(+pd.dataset.pdx,1);save();renderRows()}if(pr){st.profiles.splice(+pr.dataset.prx,1);save();renderRows()}if(crd){st.corrections.splice(+crd.dataset.crdx,1);save();renderRows()}if(cr){const c=st.corrections[+cr.dataset.crx];if(c.pending){c.pending=false;c.enabled=true;toast('Correction remembered')}else c.enabled=c.enabled===false;save();renderRows()}if(b){st.snips.splice(+b.dataset.sx,1);save();renderRows()}});
 $('#dictAdd').onsubmit=e=>{e.preventDefault();st.dict.unshift({from:$('#dFrom').value.trim(),to:$('#dTo').value.trim()});$('#dFrom').value=$('#dTo').value='';save();renderRows()};
+$('#projectDictAdd').onsubmit=e=>{e.preventDefault();st.projectDict.unshift({from:$('#pdFrom').value.trim(),to:$('#pdTo').value.trim()});$('#pdFrom').value=$('#pdTo').value='';save();renderRows()};
+$('#pSave').onclick=()=>{const app=$('#pApp').value.trim(),mode=$('#pMode').value;if(!app)return;const i=(st.profiles||[]).findIndex(p=>p.app.toLowerCase()===app.toLowerCase());if(i>=0)st.profiles[i].mode=mode;else st.profiles.unshift({app,mode});$('#pApp').value='';save();renderRows()};
 $('#snipAdd').onsubmit=e=>{e.preventDefault();st.snips.unshift({trigger:$('#sTrig').value.trim(),text:$('#sText').value});$('#sTrig').value=$('#sText').value='';save();renderRows()};
+$('#dictExport').onclick=()=>{const blob=new Blob([JSON.stringify({dict:st.dict,projectDict:st.projectDict,corrections:st.corrections},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='voxa-dictionaries.json';a.click();URL.revokeObjectURL(a.href)};
+$('#dictImport').onclick=()=>$('#dictFile').click();
+$('#dictFile').onchange=async()=>{const f=$('#dictFile').files[0];if(!f)return;try{const j=JSON.parse(await f.text());for(const k of ['dict','projectDict','corrections'])if(Array.isArray(j[k]))for(const d of j[k])if(d.from&&d.to&&!st[k].some(x=>x.from===d.from&&x.to===d.to))st[k].unshift(d);save();renderRows();toast('Dictionaries imported')}catch(e){toast('Could not import dictionaries: '+e.message)}$('#dictFile').value=''};
 function bindSettings(){const c=st.cfg;
  for(const k of ['engine','groqKey','localCmd','lang','wake'])$('#'+k).value=c[k];
  $('#customTxt').value=c.custom;$('#autoPaste').checked=c.autoPaste;$('#aiClean').checked=c.aiClean;$('#notify').checked=c.notify;$('#hands').checked=c.hands!==false;$('#wakeEx').textContent=c.wake;
@@ -328,7 +359,7 @@ function status(){const c=st.cfg;let ok=false,lbl='';
  else if(c.engine==='groq'){ok=/^[A-Za-z0-9_\-]{20,}$/.test(c.groqKey);lbl=ok?'Groq Whisper':'Add a Groq key'}
  else{ok=!!c.localCmd;lbl='Local Whisper'}
  engineOk=ok;$('#engDot').classList.toggle('on',ok);$('#engLbl').textContent=lbl;
- $('#keyLbl').textContent=watcher?(wReady?'Hold '+st.cfg.holdKeys.map(keyName).join(' + '):'Starting key listener…'):full&&(!isWin()||!watcher)?(regKey?'Hotkey '+regKey.replace('CmdOrCtrl',isWin()?'Ctrl':'Cmd'):''):full&&isWin()?'Key listener not running':'';
+ $('#keyLbl').textContent=watcher?(wReady?'Hold '+st.cfg.holdKeys.map(keyName).join(' + '):'Starting key listener…'):full&&plat==='darwin'? 'Hold '+st.cfg.holdKeys.map(keyName).join(' + ')+' · '+(regKey?'or hotkey '+regKey.replace('CmdOrCtrl','Cmd'):''):full&&isWin()?'Key listener not running':regKey?'Hotkey '+regKey.replace('CmdOrCtrl',isWin()?'Ctrl':'Cmd'):'';
  banner()}
 function banner(){const b=$('#banner'),c=st.cfg;let h='';
  if(!D?.fs&&c.engine!=='builtin'){h=`<div class="banner"><p><b>Voxa lives on your desktop.</b> Install it as an app so it can listen from any program and paste where your cursor is. Until then you can try it here with Claude's built-in dictation.</p><button id="bInstall">Install as app</button><button id="bTry" style="background:none;color:inherit">Try it here</button></div>`}
@@ -574,7 +605,7 @@ $('#keyCap').onclick=()=>{const w=watcher;watcher=null;wReady=false;try{w&&w.kil
  const b=$('#keyCap'),down=new Set();b.textContent='Press your key now…';b.focus();let done=false;
  const end=ok=>{if(done)return;done=true;removeEventListener('keydown',onD,true);removeEventListener('keyup',onU,true);
   if(ok){const ks=[...down].filter(vkOf).slice(0,3);if(ks.length){st.cfg.holdKeys=ks;save();log('talk key set to '+ks.join(' + '))}else toast("That key can't be used. Try another.")}
-  startWatcher();showKey();status()};
+  startWatcher();showKey();registerDesktopKeys();status()};
  const onD=e=>{e.preventDefault();e.stopPropagation();if(e.repeat)return;if(e.code==='Escape'){down.clear();return end(false)}
   down.add(e.code);b.textContent=[...down].map(keyName).join(' + ');if(!isModCode(e.code))setTimeout(()=>end(true),120)};
  const onU=e=>{e.preventDefault();e.stopPropagation();if(down.size&&[...down].every(isModCode))end(true)};
@@ -649,7 +680,33 @@ async function stop(){const c=st.cfg;phase='busy';ui();
 
 /* ---------- processing ---------- */
 const FILL=/\b(um+|uh+|erm|uhm|you know|i mean|sort of|kind of)\b[,.]?\s*/gi;
-function applyDict(s){for(const d of st.dict){if(!d.from)continue;s=s.replace(new RegExp('\\b'+d.from.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','gi'),d.to)}return s}
+function dictEntries(){return [...(st.projectDict||[]),...(st.corrections||[]).filter(c=>c.enabled!==false),...st.dict]}
+function applyDict(s){for(const d of dictEntries()){if(!d.from)continue;s=s.replace(new RegExp('\\b'+d.from.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','gi'),d.to)}return s}
+let activePersona='';
+async function matchedPersona(){
+ if(!D?.activeApp)return '';
+ try{
+  const app=await D.activeApp();
+  const hay=[app.name,app.id].join(' ').toLowerCase();
+  if(!hay)return '';
+  const p=(st.profiles||[]).find(x=>x.app&&hay.includes(x.app.toLowerCase()));
+  activePersona=p?.app||'';
+  return p?.mode||'';
+ }catch{return ''}
+}
+function correctionCandidates(raw,out){
+ const candidates=[];
+ const m=/^(.{2,80}?)(?:\bactually\b|\bi mean\b|\bno wait\b|\bscratch that\b)\s+(.{2,120})$/i.exec(raw);
+ if(m)candidates.push({from:m[1].trim(),to:m[2].trim()});
+ if(out!==raw){
+  const words=out.match(/[A-Z][A-Za-z0-9._+-]+/g)||[];
+  for(const to of words.slice(0,3)){
+   const from=raw.toLowerCase().match(new RegExp(to.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g,'\\$&'))) ? '' : '';
+   if(!from)continue;
+  }
+ }
+ return candidates.filter(c=>c.from&&c.to&&!/https?:\/\//i.test(c.from)&&!/https?:\/\//i.test(c.to));
+}
 function applySnips(s){for(const n of st.snips){if(!n.trigger)continue;const re=new RegExp('\\b'+n.trigger.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b[.!]?','gi');s=s.replace(re,n.text)}return s}
 function basic(s){s=s.replace(FILL,'').replace(/\s+([,.!?])/g,'$1').replace(/\s{2,}/g,' ').trim();if(!s)return s;s=s[0].toUpperCase()+s.slice(1);if(!/[.!?]$/.test(s))s+='.';return s}
 const fails={};
@@ -675,16 +732,21 @@ function voiceCmds(s){let enter=false;
  return {s:s.trim(),enter}}
 function fixTokens(s){return s.replace(/\s*\[\[NP\]\]\s*/g,'\n\n').replace(/\s*\[\[NL\]\]\s*/g,'\n').replace(/(\n)([a-z])/g,(m,a,b)=>a+b.toUpperCase()).trim()}
 async function finish(raw,secs,t1){const c=st.cfg;let out;const tf=performance.now();let enter=false,trail='';
+ const personaMode=await matchedPersona();
+ const selectedMode=personaMode||c.mode;
  const wk=new RegExp('^\\s*(hey|ok|okay)[,]?\\s+'+c.wake.replace(/[^\w]/g,'')+'[,.!]?\\s*','i');
  if(wk.test(raw)){const ins=raw.replace(wk,'');setState('Thinking…');const sel=await grabSelection();
-  out=await ai(sel?`You are a writing assistant inside a dictation app. Apply this spoken instruction to the selected text and return ONLY the rewritten text, nothing else.\nInstruction: ${ins}\nSelected text:\n"""${sel}"""`:`You are a writing assistant inside a dictation app. Do what this spoken instruction asks and return ONLY the text to insert at the cursor, nothing else (no preamble, no quotes).\nInstruction: ${ins}`,true);
+  const editIntent=/shorter|condense|summarize/i.test(ins)?'Make it shorter while preserving every fact.':/longer|expand/i.test(ins)?'Expand it clearly without adding facts.':/formal/i.test(ins)?'Make it formal and professional.':/casual/i.test(ins)?'Make it casual and natural.':/grammar|fix/i.test(ins)?'Fix grammar and punctuation only; preserve wording and code terms.':/translate to (\w+)/i.exec(ins)?.[0]||'';
+  out=await ai(sel?`You are a writing assistant inside a dictation app. Apply this spoken instruction to the selected text and return ONLY the rewritten text, nothing else.\nInstruction: ${editIntent||ins}\nSelected text:\n"""${sel}"""`:`You are a writing assistant inside a dictation app. Do what this spoken instruction asks and return ONLY the text to insert at the cursor, nothing else (no preamble, no quotes).\nInstruction: ${editIntent||ins}`,true);
+  if(sel&&out){st.rewriteLast={before:sel,after:out,t:0};save()}
   if(out==null){phase='idle';ui();toast(c.engine==='groq'?'Command Mode could not reach Groq. Check your key and try again.':'Command Mode needs the Groq engine. Pick it in Settings.');return}}
- else{const vc=voiceCmds(raw);enter=vc.enter;let s=applySnips(applyDict(vc.s));s=s.replace(/(\[\[N[PL]\]\]\s*)+$/,m=>{trail=m.includes('NP')?'\n\n':'\n';return ''});const m=MODES.find(x=>x.id===c.mode);
-  if(c.mode==='raw'||!c.aiClean||(c.mode==='clean'&&words(s)<7&&!NEEDAI.test(s)))out=c.mode==='raw'?s:basic(s);
-  else{setState('Polishing…');const instr=c.mode==='custom'?c.custom:m.p;const terms=st.dict.map(d=>d.to).join(', ');
-   out=await ai(`${instr}\nSpell these terms exactly: ${terms||'(none)'}.\nKeep any URLs or snippet text exactly as written. ${SMART}\nReturn ONLY the final text with no preamble, quotes or explanation.\nDictated text:\n"""${s}"""`,c.mode==='email'||c.mode==='custom');
+ else{const vc=voiceCmds(raw);enter=vc.enter;let s=applySnips(applyDict(vc.s));s=s.replace(/(\[\[N[PL]\]\]\s*)+$/,m=>{trail=m.includes('NP')?'\n\n':'\n';return ''});const m=MODES.find(x=>x.id===selectedMode);
+  if(selectedMode==='raw'||!c.aiClean||(selectedMode==='clean'&&words(s)<7&&!NEEDAI.test(s)))out=selectedMode==='raw'?s:basic(s);
+  else{setState('Polishing…');const personaHint=activePersona?`This text is being written for ${activePersona}.`:'';const instr=selectedMode==='custom'?c.custom:m.p;const terms=dictEntries().map(d=>d.to).join(', ');
+   out=await ai(`${instr}\n${personaHint}\nSpell these terms exactly: ${terms||'(none)'}.\nKeep any URLs or snippet text exactly as written. ${SMART}\nReturn ONLY the final text with no preamble, quotes or explanation.\nDictated text:\n"""${s}"""`,selectedMode==='email'||selectedMode==='custom');
    if(out==null)out=basic(s);out=applyDict(out)}out=fixTokens(out)+trail}
- const h={t:Date.now(),raw,out,words:words(out),rw:words(raw),secs,mode:c.mode};st.hist.unshift(h);st.hist=st.hist.slice(0,500);if(c.engine==='groq'){(st.use=st.use||[]).push({t:h.t,secs});st.use.sort((a,b)=>a.t-b.t)}save();renderRecent();
+ for(const candidate of correctionCandidates(raw,out)){if(!st.corrections.some(c=>c.from===candidate.from&&c.to===candidate.to))st.corrections.unshift({...candidate,enabled:true,pending:true});}
+ const h={t:Date.now(),raw,out,words:words(out),rw:words(raw),secs,mode:selectedMode};if(st.rewriteLast)st.rewriteLast.t=h.t;st.hist.unshift(h);st.hist=st.hist.slice(0,500);if(c.engine==='groq'){(st.use=st.use||[]).push({t:h.t,secs});st.use.sort((a,b)=>a.t-b.t)}save();renderRecent();
  if(c.autoPaste&&full){setState('Pasting…');const tp=performance.now();const ok=await paste(out);if(ok&&enter&&watcher){try{await watcher.stdin.write('K:enter\n')}catch{}}log('cleanup '+Math.round(tp-tf)+' ms, paste '+Math.round(performance.now()-tp)+' ms'+(t1?', total '+Math.round(performance.now()-t1)+' ms':''));if(c.notify&&ok)D.notification?.show({body:'Pasted '+h.words+' words'}).catch(()=>{})}
  phase='idle';ui();$('#live').textContent=out}
 async function paste(text){if(isWin()){try{const f=dir+'/out.txt';await D.fs.writeFile(f,text,'utf8');
@@ -716,13 +778,28 @@ async function setTray(){if(!D?.tray)return;try{if((await D.permissions.state('m
 async function regHotkey(){if(!D?.globalShortcut)return;try{if(regKey)await D.globalShortcut.unregister(regKey);regKey='';
  if((await D.permissions.state('shortcuts'))==='denied')return status();
  const ok=await D.globalShortcut.register(st.cfg.hotkey,()=>toggle());regKey=ok?st.cfg.hotkey:'';if(!ok)toast('That hotkey is taken. Try another in Settings.')}catch(e){toast('Hotkey not set: '+e.message)}status()}
+async function regMacHoldKey(){
+ if(!D?.holdKey||plat!=='darwin')return;
+ try{
+  await D.holdKey.unregister();
+  const ok=await D.holdKey.register(st.cfg.holdKeys,(state)=>{
+   if(state==='DOWN'&&phase==='idle')start(false);
+   else if(state==='UP'&&phase==='rec')stop();
+  });
+  if(!ok)log('macOS hold-key listener unavailable; global hotkey remains active');
+ }catch(e){log('macOS hold-key listener failed: '+e.message)}
+}
 async function perms(){if(!D?.permissions){$('#perms').innerHTML='<span>Desktop app not installed</span>';return}
  const p=await D.permissions.state().catch(()=>({}));full=p['full-access']==='granted';
  $('#perms').innerHTML=['full-access'].map(k=>`<span>${esc(k.replace('-',' '))}: ${esc(p[k]||'?')}</span>`).join('')}
 async function grant(){try{await D.permissions.request(['full-access'])}catch(e){toast('Permission request failed: '+e.message)}await boot2()}
 async function boot2(){try{plat=await D.os.platform()}catch{}await perms();
  if(!full&&D?.permissions){try{await D.permissions.request(['full-access']);await perms()}catch(e){log('permission prompt: '+e.message)}}if(full){try{home=(await D.os.homedir()).replace(/\\/g,'/');dir=home+'/.voxa';await D.fs.mkdir(dir,{recursive:true});$('#dirLbl').textContent='Data folder: '+dir;await load();bindSettings();renderChips();renderRows();renderRecent()}catch(e){console.error(e)}}
- await startWatcher();startOverlay();showKey();setTray();status()}
+ await startWatcher();startOverlay();showKey();setTray();await registerDesktopKeys();status()}
+async function registerDesktopKeys(){
+ await regHotkey();
+ await regMacHoldKey();
+}
 $('#permBtn').onclick=()=>D?.permissions?grant():toast('Install the desktop app first.');
 $('#manageBtn').onclick=()=>D?.permissions?D.permissions.manage().then(boot2).catch(e=>toast(e.message)):toast('Install the desktop app first.');
 $('#openDir').onclick=()=>full?D.shell.openPath(dir).catch(e=>toast(e.message)):toast('Needs desktop access.');
