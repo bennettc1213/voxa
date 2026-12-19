@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, ipcMain, shell, nativeImage, globalShortcut } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, shell, nativeImage, globalShortcut, clipboard } = require('electron');
 const path = require('path'), fs = require('fs'), os = require('os'), cp = require('child_process');
 if (!app.requestSingleInstanceLock()) { app.quit(); return; }
 let win, tray, quitting = false;
@@ -17,6 +17,10 @@ function macKeyName(code){
 
 function ensureMacKeyListener(){
  if(process.platform!=='darwin'||macKeyListener)return macKeyListener;
+  if(process.arch==='arm64'){
+   console.error('macOS hold-key listener is unavailable for arm64 in this build');
+   return null;
+  }
  try{
   const {GlobalKeyboardListener}=require('node-global-key-listener');
   macKeyListener=new GlobalKeyboardListener();
@@ -68,6 +72,8 @@ ipcMain.handle('fs.rm', async (_, p, o) => { await fs.promises.rm(norm(p), { for
 ipcMain.handle('os.platform', () => process.platform === 'win32' ? 'win32' : process.platform);
 ipcMain.handle('os.homedir', () => os.homedir());
 ipcMain.handle('shell.openPath', async (_, p) => { const r = await shell.openPath(norm(p)); if (r) throw new Error(r); return true; });
+ipcMain.handle('clipboard.readText', () => clipboard.readText());
+ipcMain.handle('clipboard.writeText', (_, text) => { clipboard.writeText(text || ''); return true; });
 ipcMain.handle('active-app', () => new Promise(resolve => {
   let cmd;
   if (process.platform === 'darwin') {

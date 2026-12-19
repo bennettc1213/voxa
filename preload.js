@@ -28,6 +28,7 @@ const desktop = {
   os: { platform: () => inv('os.platform'), homedir: () => inv('os.homedir') },
   activeApp: () => inv('active-app'),
   shell: { openPath: p => inv('shell.openPath', p) },
+  clipboard: { readText: () => inv('clipboard.readText'), writeText: text => inv('clipboard.writeText', text) },
   permissions: { state: async k => (k ? 'denied' : { 'full-access': 'granted' }), request: noop, manage: noop },
   window: { show: () => inv('win.show'), setOptions: noop },
   globalShortcut: {

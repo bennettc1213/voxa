@@ -59,21 +59,21 @@ test('project dictionary and correction memory can be imported and reviewed', as
 test('desktop APIs expose active app and hold-key hooks', async () => {
   const { app, page } = await launchVoxa();
   try {
-    const desktop = await app.evaluate(async ({ app }) => {
-      const platform = app ? process.platform : 'unknown';
-      let listenerAvailable = true;
-      try {
-        if (platform !== 'linux') {
-          const mod = require('node-global-key-listener');
-          listenerAvailable = typeof mod.GlobalKeyboardListener === 'function';
-        }
-      } catch {
-        listenerAvailable = false;
-      }
-      return { platform, listenerAvailable };
+    const desktop = await page.evaluate(async () => {
+      const d = await window.claude.use('desktop');
+      const active = await d.activeApp();
+      const previousClipboard = await d.clipboard.readText();
+      await d.clipboard.writeText('Voxa IPC test');
+      const clipboardText = await d.clipboard.readText();
+      await d.clipboard.writeText(previousClipboard);
+      let holdRegistered = false;
+      if (d.holdKey) holdRegistered = await d.holdKey.register(['ControlLeft', 'AltLeft'], () => {});
+      if (d.holdKey) await d.holdKey.unregister();
+      return { active, clipboardText, holdRegistered };
     });
-    assert.equal(typeof desktop.platform, 'string');
-    assert.equal(typeof desktop.listenerAvailable, 'boolean');
+    assert.equal(typeof desktop.active, 'object');
+    assert.equal(desktop.clipboardText, 'Voxa IPC test');
+    assert.equal(typeof desktop.holdRegistered, 'boolean');
   } finally {
     await app.close();
   }

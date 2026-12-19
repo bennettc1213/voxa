@@ -66,6 +66,9 @@ Extend the existing Electron shell and in-app state model rather than replacing 
 - [x] Finalize Phase 1 data model and permission boundaries `#phase1-data-model`
 
 ### Build
+- [~] Fix release review findings `#release-review-fixes`
+  - [x] Preserve the clipboard during Command Mode selection capture `#clipboard-preservation`
+  - [x] Gate macOS hold-key support on arm64 and preserve global hotkey fallback `#arm64-key-fallback`
 - [x] Add app-aware personas `#app-personas`
   - [x] Detect active app on Windows and macOS `#active-app-detection`
   - [x] Store profile prompts and app match rules `#persona-storage`
@@ -90,6 +93,7 @@ Extend the existing Electron shell and in-app state model rather than replacing 
   - [x] Preserve global hotkey fallback and permissions messaging `#mac-hold-fallback`
 
 ### Test
+- [x] Retest reviewed desktop IPC and clipboard behavior `#release-review-retest`
 - [x] Test app persona creation and active profile UI `#app-persona-e2e`
 - [x] Test correction-memory import and review UI `#correction-e2e`
 - [x] Test project dictionary import and UI transfer `#project-dictionary-test`
