@@ -313,13 +313,12 @@ function renderStats(){renderUsage();
  const saved=Math.max(0,st.hist.reduce((a,h)=>a+h.words/40-h.secs/60,0));$('#sSaved').textContent=saved>=60?(saved/60).toFixed(1)+'h':Math.round(saved)+'m';
  $('#sCount').textContent=st.hist.length}
 function when(t){const d=new Date(t);return d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+' · '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}
-function entryHTML(h){const m=MODES.find(x=>x.id===h.mode);const undo=st.rewriteLast?.t===h.t?'<button data-undo="'+h.t+'">Undo rewrite</button>':'';return `<div class="entry"><p>${esc(h.out)}</p><div class="acts"><button data-copy="${h.t}">Copy</button>${undo}<button data-del="${h.t}" aria-label="Delete">✕</button></div><div class="meta">${esc(when(h.t))} · ${esc(m?m.n:h.mode)} · ${h.words} words · ${h.secs.toFixed(1)}s</div></div>`}
+function entryHTML(h){const m=MODES.find(x=>x.id===h.mode);return `<div class="entry"><p>${esc(h.out)}</p><div class="acts"><button data-copy="${h.t}">Copy</button><button data-del="${h.t}" aria-label="Delete">✕</button></div><div class="meta">${esc(when(h.t))} · ${esc(m?m.n:h.mode)} · ${h.words} words · ${h.secs.toFixed(1)}s</div></div>`}
 function renderRecent(){const r=st.hist.slice(0,4);$('#recent').innerHTML=r.length?r.map(entryHTML).join(''):'<div class="empty">Nothing yet. Your first dictation shows up here.</div>';renderStats()}
 function renderHist(){const q=$('#q').value.toLowerCase();const r=st.hist.filter(h=>!q||h.out.toLowerCase().includes(q)||h.raw.toLowerCase().includes(q));$('#hist').innerHTML=r.length?r.map(entryHTML).join(''):'<div class="empty">'+(q?'No matches.':'No history yet.')+'</div>'}
 $('#q').oninput=renderHist;
-document.addEventListener('click',async e=>{const c=e.target.closest('[data-copy]'),d=e.target.closest('[data-del]'),u=e.target.closest('[data-undo]');
+document.addEventListener('click',async e=>{const c=e.target.closest('[data-copy]'),d=e.target.closest('[data-del]');
  if(c){const h=st.hist.find(x=>x.t==c.dataset.copy);try{await navigator.clipboard.writeText(h.out);c.textContent='Copied'}catch{c.textContent='Select & copy'}setTimeout(()=>c.textContent='Copy',1400)}
- if(u&&st.rewriteLast){await paste(st.rewriteLast.before);st.rewriteLast=null;save();renderRecent();renderHist();toast('Rewrite undone')}
  if(d){st.hist=st.hist.filter(x=>x.t!=d.dataset.del);save();renderRecent();renderHist()}});
 function renderChips(){$('#chips').innerHTML=MODES.map(m=>`<button class="chip" data-mode="${m.id}" aria-pressed="${st.cfg.mode===m.id}">${m.n}</button>`).join('');
  $('#modes').innerHTML=MODES.map(m=>`<button class="mode" data-mode="${m.id}" aria-pressed="${st.cfg.mode===m.id}"><b>${m.n}</b><span>${m.d}</span></button>`).join('')}
@@ -722,12 +721,14 @@ async function ai(prompt,big){try{const t=await groqChat(prompt,big);if(t)return
 async function grabSelection(){if(!full)return {text:'',previous:null};try{let cmd;
  let previous=null;
  try{previous=await D.clipboard.readText()}catch{}
+ const probe='\u0000VoxaSelectionProbe\u0000';
+ try{await D.clipboard.writeText(probe)}catch{}
  if(isWin())cmd=`powershell -NoProfile -STA -Command "Add-Type -AssemblyName System.Windows.Forms;[System.Windows.Forms.SendKeys]::SendWait('^c');Start-Sleep -Milliseconds 180;Get-Clipboard -Raw"`;
  else if(plat==='darwin')cmd=`osascript -e 'tell application "System Events" to keystroke "c" using command down'; sleep 0.2; pbpaste`;
  else cmd=`xdotool key ctrl+c; sleep 0.2; xclip -o -selection clipboard`;
  const r=await D.childProcess.exec(cmd,{timeout:8000});
  const selected=r.stdout.trim();
- if(r.code!==0||(!selected&&previous!==null)||selected===previous)return {text:'',previous,clipboardChanged:false};
+ if(r.code!==0||!selected||selected===probe)return {text:'',previous,clipboardChanged:false};
  return {text:selected,previous,clipboardChanged:r.code===0}}catch(e){return {text:'',previous:null}}}
 const SMART='Also: if the speaker corrects themselves ("actually", "I mean", "no wait", "scratch that"), keep only the corrected version. If they list things with number or sequence words ("one … two …", "first … second …"), format them as a numbered list with one item per line. Keep the tokens [[NL]] and [[NP]] exactly as written.';
 const NEEDAI=/\b(actually|i mean|no wait|scratch that|rather)\b|\b(one|first)\b.*\b(two|second)\b/i;
@@ -741,19 +742,19 @@ async function finish(raw,secs,t1){const c=st.cfg;let out;const tf=performance.n
  const selectedMode=personaMode||c.mode;
  const wk=new RegExp('^\\s*(hey|ok|okay)[,]?\\s+'+c.wake.replace(/[^\w]/g,'')+'[,.!]?\\s*','i');
  let selection=null;
- let rewritePerformed=false;
  if(wk.test(raw)){const ins=raw.replace(wk,'');setState('Thinking…');selection=await grabSelection();const sel=selection.text;
   const editIntent=/shorter|condense|summarize/i.test(ins)?'Make it shorter while preserving every fact.':/longer|expand/i.test(ins)?'Expand it clearly without adding facts.':/formal/i.test(ins)?'Make it formal and professional.':/casual/i.test(ins)?'Make it casual and natural.':/grammar|fix/i.test(ins)?'Fix grammar and punctuation only; preserve wording and code terms.':/translate to (\w+)/i.exec(ins)?.[0]||'';
   out=await ai(sel?`You are a writing assistant inside a dictation app. Apply this spoken instruction to the selected text and return ONLY the rewritten text, nothing else.\nInstruction: ${editIntent||ins}\nSelected text:\n"""${sel}"""`:`You are a writing assistant inside a dictation app. Do what this spoken instruction asks and return ONLY the text to insert at the cursor, nothing else (no preamble, no quotes).\nInstruction: ${editIntent||ins}`,true);
-  if(sel&&out){rewritePerformed=true;st.rewriteLast={before:sel,after:out,t:0};save()}
-  if(out==null){phase='idle';ui();toast(c.engine==='groq'?'Command Mode could not reach Groq. Check your key and try again.':'Command Mode needs the Groq engine. Pick it in Settings.');return}}
+   if(out==null){
+    if(selection&&selection.previous!==null&&D?.clipboard){try{await D.clipboard.writeText(selection.previous)}catch{}}
+    phase='idle';ui();toast(c.engine==='groq'?'Command Mode could not reach Groq. Check your key and try again.':'Command Mode needs the Groq engine. Pick it in Settings.');return}}
  else{const vc=voiceCmds(raw);enter=vc.enter;let s=applySnips(applyDict(vc.s));s=s.replace(/(\[\[N[PL]\]\]\s*)+$/,m=>{trail=m.includes('NP')?'\n\n':'\n';return ''});const m=MODES.find(x=>x.id===selectedMode);
   if(selectedMode==='raw'||!c.aiClean||(selectedMode==='clean'&&words(s)<7&&!NEEDAI.test(s)))out=selectedMode==='raw'?s:basic(s);
   else{setState('Polishing…');const personaHint=activePersona?`This text is being written for ${activePersona}.`:'';const instr=selectedMode==='custom'?c.custom:m.p;const terms=dictEntries().map(d=>d.to).join(', ');
    out=await ai(`${instr}\n${personaHint}\nSpell these terms exactly: ${terms||'(none)'}.\nKeep any URLs or snippet text exactly as written. ${SMART}\nReturn ONLY the final text with no preamble, quotes or explanation.\nDictated text:\n"""${s}"""`,selectedMode==='email'||selectedMode==='custom');
    if(out==null)out=basic(s);out=applyDict(out)}out=fixTokens(out)+trail}
  for(const candidate of correctionCandidates(raw,out)){if(!st.corrections.some(c=>c.from===candidate.from&&c.to===candidate.to))st.corrections.unshift({...candidate,enabled:true,pending:true});}
- const h={t:Date.now(),raw,out,words:words(out),rw:words(raw),secs,mode:selectedMode};if(rewritePerformed&&st.rewriteLast)st.rewriteLast.t=h.t;else if(!rewritePerformed)st.rewriteLast=null;st.hist.unshift(h);st.hist=st.hist.slice(0,500);if(c.engine==='groq'){(st.use=st.use||[]).push({t:h.t,secs});st.use.sort((a,b)=>a.t-b.t)}save();renderRecent();
+ const h={t:Date.now(),raw,out,words:words(out),rw:words(raw),secs,mode:selectedMode};st.hist.unshift(h);st.hist=st.hist.slice(0,500);if(c.engine==='groq'){(st.use=st.use||[]).push({t:h.t,secs});st.use.sort((a,b)=>a.t-b.t)}save();renderRecent();
  if(!c.autoPaste&&selection&&selection.previous!==null&&D?.clipboard){
   try{await D.clipboard.writeText(selection.previous)}catch(e){log('could not restore clipboard: '+e.message)}
  }

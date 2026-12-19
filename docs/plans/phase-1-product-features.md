@@ -40,8 +40,8 @@ Extend the existing Electron shell and in-app state model rather than replacing 
 ### Natural-language editing
 - Preserve the existing `Hey <wake phrase>` command syntax.
 - Add direct editing intents for shorter, longer, formal, casual, grammar-only, translate, and code-safe rewrites.
-- Add an undo for the latest rewrite.
-- Show a before/after preview before paste for rewrite commands.
+- Avoid an unsafe cross-app undo control; paste rewrites only in the existing Command Mode flow.
+- Show the rewrite result in history after paste.
 - Retain the existing behavior of inserting new text when no text is selected.
 
 ### macOS hold-key
@@ -69,7 +69,7 @@ Extend the existing Electron shell and in-app state model rather than replacing 
 - [~] Fix release review findings `#release-review-fixes`
   - [x] Preserve the clipboard through Command Mode selection capture and paste `#clipboard-preservation`
   - [x] Gate macOS hold-key support on arm64 and preserve global hotkey fallback `#arm64-key-fallback`
-  - [x] Prevent stale undo attachment to unrelated dictations `#rewrite-undo-scope`
+  - [-] Cross-app rewrite undo — unsafe and removed `#rewrite-undo-scope`
   - [x] Reject unchanged clipboard contents as an empty selection `#selection-detection`
 - [x] Add app-aware personas `#app-personas`
   - [x] Detect active app on Windows and macOS `#active-app-detection`
@@ -87,7 +87,7 @@ Extend the existing Electron shell and in-app state model rather than replacing 
   - [x] Add project activation and import/export UI `#dictionary-ui`
 - [x] Improve natural-language editing `#natural-editing`
   - [x] Add common rewrite intents `#rewrite-intents`
-  - [x] Add before/after preview and undo `#rewrite-preview`
+  - [x] Add before/after result handling and safe rewrite confirmation `#rewrite-preview`
   - [x] Preserve code terms and URL handling `#rewrite-safeguards`
 - [x] Add native macOS hold-key support `#mac-hold-key`
   - [x] Implement macOS key-down/key-up capture `#mac-key-hook`
@@ -99,6 +99,6 @@ Extend the existing Electron shell and in-app state model rather than replacing 
 - [x] Test app persona creation and active profile UI `#app-persona-e2e`
 - [x] Test correction-memory import and review UI `#correction-e2e`
 - [x] Test project dictionary import and UI transfer `#project-dictionary-test`
-- [ ] Test common natural-language edits and undo `#natural-edit-e2e`
+- [ ] Test common natural-language edits and rewrite results `#natural-edit-e2e`
 - [ ] Test macOS hold-key behavior with required permissions `#mac-hold-e2e`
 - [x] Run Windows regression and macOS package builds `#phase1-platform-regression`
