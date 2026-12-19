@@ -5,14 +5,16 @@
   "description": "Hold a key, speak, release. Clean text pastes at your cursor.",
   "main": "main.js",
   "author": "Voxa",
-  "scripts": { "start": "electron .", "dist": "electron-builder --win nsis --x64" },
+  "scripts": { "start": "electron .", "dist": "electron-builder --win nsis --x64", "dist:msi": "electron-builder --win msi --x64" },
   "build": {
     "appId": "app.voxa.dictation",
     "productName": "Voxa",
-    "files": ["main.js", "preload.js", "index.html", "tray.png", "package.json"],
+    "files": ["main.js", "preload.js", "index.html", "tray.png", "build/icon.png", "package.json"],
     "directories": { "buildResources": "build", "output": "dist" },
+    "afterPack": "build/afterPack.js",
     "win": { "target": "nsis", "icon": "build/icon.ico", "signAndEditExecutable": false },
-    "nsis": { "oneClick": true, "perMachine": false, "runAfterFinish": true, "createDesktopShortcut": true, "createStartMenuShortcut": true }
+    "nsis": { "oneClick": true, "perMachine": false, "runAfterFinish": true, "createDesktopShortcut": true, "createStartMenuShortcut": true },
+    "msi": { "oneClick": false, "perMachine": false, "runAfterFinish": true, "createDesktopShortcut": true, "createStartMenuShortcut": true }
   },
   "devDependencies": { "electron": "^33.0.0", "electron-builder": "^25.1.8" }
 }

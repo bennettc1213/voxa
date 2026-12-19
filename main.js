@@ -3,14 +3,28 @@ const path = require('path'), fs = require('fs'), os = require('os'), cp = requi
 if (!app.requestSingleInstanceLock()) { app.quit(); return; }
 let win, tray, quitting = false;
 const procs = new Map(); let pid = 0;
+const HIDDEN_ARG = '--hidden';
+const startHidden = process.argv.includes(HIDDEN_ARG);
+const canManageLoginItem = () => process.platform === 'win32' && app.isPackaged;
+if (canManageLoginItem()) app.setAppUserModelId('app.voxa.dictation');
 
-function show() { if (!win) return; win.show(); win.focus(); }
+function show() { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
 app.on('second-instance', show);
+
+function getLoginItemState() {
+  if (!canManageLoginItem()) return { supported: false, launchAtLogin: false, startMinimized: false };
+  const plain = app.getLoginItemSettings({ path: process.execPath, args: [] });
+  const hidden = app.getLoginItemSettings({ path: process.execPath, args: [HIDDEN_ARG] });
+  const launchAtLogin = Boolean(plain.executableWillLaunchAtLogin);
+  const startMinimized = launchAtLogin && Boolean(hidden.openAtLogin);
+  return { supported: true, launchAtLogin, startMinimized };
+}
 
 app.whenReady().then(() => {
   win = new BrowserWindow({
     width: 1040, height: 720, minWidth: 380, minHeight: 560, title: 'Voxa', autoHideMenuBar: true,
-    icon: path.join(__dirname, 'tray.png'),
+    show: !startHidden,
+    icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: false, nodeIntegration: false, sandbox: false }
   });
   win.setMenu(null);
@@ -38,6 +52,38 @@ ipcMain.handle('os.platform', () => process.platform === 'win32' ? 'win32' : pro
 ipcMain.handle('os.homedir', () => os.homedir());
 ipcMain.handle('shell.openPath', async (_, p) => { const r = await shell.openPath(norm(p)); if (r) throw new Error(r); return true; });
 ipcMain.handle('win.show', () => { show(); return true; });
+ipcMain.handle('app.getLoginItem', () => getLoginItemState());
+ipcMain.handle('app.setLoginItem', (_, opts) => {
+  if (!canManageLoginItem()) throw new Error('Windows startup setting is only available in the installed Windows app.');
+  if (!opts || typeof opts !== 'object' || Array.isArray(opts) || typeof opts.launchAtLogin !== 'boolean' || typeof opts.startMinimized !== 'boolean') {
+    throw new Error('Invalid login item settings.');
+  }
+  if (opts.launchAtLogin) {
+    app.setLoginItemSettings({
+      openAtLogin: true,
+      enabled: true,
+      path: process.execPath,
+      args: opts.startMinimized ? [HIDDEN_ARG] : []
+    });
+  } else {
+    const items = app.getLoginItemSettings({ path: process.execPath }).launchItems;
+    if (Array.isArray(items)) {
+      for (const it of items) {
+        if (it && it.scope === 'user' && it.name) {
+          app.setLoginItemSettings({ openAtLogin: false, path: it.path || process.execPath, args: [], name: it.name });
+          app.setLoginItemSettings({ openAtLogin: false, path: it.path || process.execPath, args: [HIDDEN_ARG], name: it.name });
+        }
+      }
+    }
+    app.setLoginItemSettings({ openAtLogin: false, path: process.execPath, args: [] });
+    app.setLoginItemSettings({ openAtLogin: false, path: process.execPath, args: [HIDDEN_ARG] });
+  }
+  const actual = getLoginItemState();
+  if (actual.launchAtLogin !== opts.launchAtLogin || (opts.launchAtLogin && actual.startMinimized !== opts.startMinimized)) {
+    throw new Error('Windows did not apply the startup setting.');
+  }
+  return actual;
+});
 ipcMain.handle('exec', (_, cmd, o) => new Promise(res => {
   cp.exec(cmd, { timeout: (o && o.timeout) || 60000, windowsHide: true, maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {
     res({ stdout: stdout || '', stderr: stderr || '', code: err ? (typeof err.code === 'number' ? err.code : 1) : 0 });
