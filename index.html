@@ -719,16 +719,15 @@ async function groqChat(prompt,big){const c=st.cfg,model=big?'openai/gpt-oss-120
  return t.trim()}
 async function ai(prompt,big){try{const t=await groqChat(prompt,big);if(t)return t}catch(e){log('fast cleanup failed: '+e.message)}
  if(!sample)return null;try{const r=await sample(prompt,{modelTier:'quick'});return r.text.trim()}catch(e){if(e?.code==='not_granted')sample=null;console.warn(e);return null}}
-async function grabSelection(){if(!full)return '';try{let cmd;
- let previous='';
+async function grabSelection(){if(!full)return {text:'',previous:null};try{let cmd;
+ let previous=null;
  try{previous=await D.clipboard.readText()}catch{}
  if(isWin())cmd=`powershell -NoProfile -STA -Command "Add-Type -AssemblyName System.Windows.Forms;[System.Windows.Forms.SendKeys]::SendWait('^c');Start-Sleep -Milliseconds 180;Get-Clipboard -Raw"`;
  else if(plat==='darwin')cmd=`osascript -e 'tell application "System Events" to keystroke "c" using command down'; sleep 0.2; pbpaste`;
  else cmd=`xdotool key ctrl+c; sleep 0.2; xclip -o -selection clipboard`;
  const r=await D.childProcess.exec(cmd,{timeout:8000});
  const selected=r.stdout.trim();
- try{await D.clipboard.writeText(previous)}catch{}
- return selected}catch{return ''}}
+ return {text:selected,previous,clipboardChanged:r.code===0}}catch(e){return {text:'',previous:null}}}
 const SMART='Also: if the speaker corrects themselves ("actually", "I mean", "no wait", "scratch that"), keep only the corrected version. If they list things with number or sequence words ("one … two …", "first … second …"), format them as a numbered list with one item per line. Keep the tokens [[NL]] and [[NP]] exactly as written.';
 const NEEDAI=/\b(actually|i mean|no wait|scratch that|rather)\b|\b(one|first)\b.*\b(two|second)\b/i;
 function voiceCmds(s){let enter=false;
@@ -740,7 +739,8 @@ async function finish(raw,secs,t1){const c=st.cfg;let out;const tf=performance.n
  const personaMode=await matchedPersona();
  const selectedMode=personaMode||c.mode;
  const wk=new RegExp('^\\s*(hey|ok|okay)[,]?\\s+'+c.wake.replace(/[^\w]/g,'')+'[,.!]?\\s*','i');
- if(wk.test(raw)){const ins=raw.replace(wk,'');setState('Thinking…');const sel=await grabSelection();
+ let selection=null;
+ if(wk.test(raw)){const ins=raw.replace(wk,'');setState('Thinking…');selection=await grabSelection();const sel=selection.text;
   const editIntent=/shorter|condense|summarize/i.test(ins)?'Make it shorter while preserving every fact.':/longer|expand/i.test(ins)?'Expand it clearly without adding facts.':/formal/i.test(ins)?'Make it formal and professional.':/casual/i.test(ins)?'Make it casual and natural.':/grammar|fix/i.test(ins)?'Fix grammar and punctuation only; preserve wording and code terms.':/translate to (\w+)/i.exec(ins)?.[0]||'';
   out=await ai(sel?`You are a writing assistant inside a dictation app. Apply this spoken instruction to the selected text and return ONLY the rewritten text, nothing else.\nInstruction: ${editIntent||ins}\nSelected text:\n"""${sel}"""`:`You are a writing assistant inside a dictation app. Do what this spoken instruction asks and return ONLY the text to insert at the cursor, nothing else (no preamble, no quotes).\nInstruction: ${editIntent||ins}`,true);
   if(sel&&out){st.rewriteLast={before:sel,after:out,t:0};save()}
@@ -752,7 +752,13 @@ async function finish(raw,secs,t1){const c=st.cfg;let out;const tf=performance.n
    if(out==null)out=basic(s);out=applyDict(out)}out=fixTokens(out)+trail}
  for(const candidate of correctionCandidates(raw,out)){if(!st.corrections.some(c=>c.from===candidate.from&&c.to===candidate.to))st.corrections.unshift({...candidate,enabled:true,pending:true});}
  const h={t:Date.now(),raw,out,words:words(out),rw:words(raw),secs,mode:selectedMode};if(st.rewriteLast)st.rewriteLast.t=h.t;st.hist.unshift(h);st.hist=st.hist.slice(0,500);if(c.engine==='groq'){(st.use=st.use||[]).push({t:h.t,secs});st.use.sort((a,b)=>a.t-b.t)}save();renderRecent();
+ if(!c.autoPaste&&selection&&selection.previous!==null&&D?.clipboard){
+  try{await D.clipboard.writeText(selection.previous)}catch(e){log('could not restore clipboard: '+e.message)}
+ }
  if(c.autoPaste&&full){setState('Pasting…');const tp=performance.now();const ok=await paste(out);if(ok&&enter&&watcher){try{await watcher.stdin.write('K:enter\n')}catch{}}log('cleanup '+Math.round(tp-tf)+' ms, paste '+Math.round(performance.now()-tp)+' ms'+(t1?', total '+Math.round(performance.now()-t1)+' ms':''));if(c.notify&&ok)D.notification?.show({body:'Pasted '+h.words+' words'}).catch(()=>{})}
+ if(selection&&selection.previous!==null&&D?.clipboard){
+  try{await D.clipboard.writeText(selection.previous)}catch(e){log('could not restore clipboard: '+e.message)}
+ }
  phase='idle';ui();$('#live').textContent=out}
 async function paste(text){if(isWin()){try{const f=dir+'/out.txt';await D.fs.writeFile(f,text,'utf8');
  if(watcher){const res=new Promise(r=>{pendingPaste=r;setTimeout(()=>r('timeout'),4000)});await watcher.stdin.write('P:'+wp(f)+'\n');const l=await res;pendingPaste=null;if(l==='pasted'){log('pasted '+text.length+' chars');return true}log('fast paste failed ('+l+'), using fallback')}
