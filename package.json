@@ -5,7 +5,7 @@
   "description": "Hold a key, speak, release. Clean text pastes at your cursor.",
   "main": "main.js",
   "author": "Voxa",
-  "scripts": { "start": "electron .", "dist": "electron-builder --win nsis --x64" },
+  "scripts": { "start": "electron .", "test:shortcuts": "node --test tests/shortcuts.test.cjs", "dist": "electron-builder --win nsis --x64" },
   "build": {
     "appId": "app.voxa.dictation",
     "productName": "Voxa",

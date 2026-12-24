@@ -203,11 +203,23 @@ label.f small{font-weight:400;color:var(--mute);font-size:14px}
 .set h2{font-size:18px;grid-column:1/-1;margin:26px 0 4px;padding-top:18px;border-top:1px solid var(--line)}
 .tog{display:flex;gap:10px;align-items:center;margin:14px 0;font-weight:500}
 .tog input{width:20px;height:20px}
+.shortcut-options{grid-column:1/-1}
+.shortcut-options .tog{margin-bottom:4px}
+.shortcut-options p{margin:0 0 14px}
+.shortcut-pairs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;grid-column:1/-1}
+.shortcut-pair{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--plane)}
+.shortcut-pair.active{border-color:#384a68}
+.shortcut-head{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.shortcut-head h3{font-size:16px}
+.shortcut-pair.active .shortcut-state{color:#a9c9ff}
+.shortcut-pair.secondary.active{border-color:#2f6547}
+.shortcut-pair.secondary.active .shortcut-state{color:#86efac}
+.shortcut-pair p{margin:8px 0 0}
 .perm{display:flex;flex-wrap:wrap;gap:8px;grid-column:1/-1}
 .perm span{font-size:14px;padding:6px 10px;border-radius:99px;background:var(--plane)}
 .btnrow{display:flex;gap:8px;flex-wrap:wrap;grid-column:1/-1;margin-top:10px}
 code{font-size:13px;background:var(--plane);padding:2px 6px;border-radius:6px;overflow-wrap:anywhere}
-@media(max-width:600px){.set{grid-template-columns:1fr}}
+@media(max-width:600px){.set,.shortcut-pairs{grid-template-columns:1fr}}
 </style>
 <section class="view" id="v-settings">
   <div class="head"><h1>Settings</h1></div>
@@ -222,7 +234,23 @@ code{font-size:13px;background:var(--plane);padding:2px 6px;border-radius:6px;ov
     <label class="f" style="grid-column:1/-1">Local command<small>Any command that prints the transcript. <code>{file}</code> is replaced by the recording (16 kHz WAV).</small><input id="localCmd"></label>
     <label class="f">Language<select id="lang"><option value="en">English</option><option value="es">Spanish</option><option value="fr">French</option><option value="de">German</option><option value="pt">Portuguese</option><option value="ko">Korean</option><option value="ja">Japanese</option><option value="zh">Chinese</option><option value="auto">Auto-detect</option></select></label>
     <h2>Behaviour</h2>
-    <label class="f">Talk key<small>Click the box, then press and hold the key you want (or a combo like Ctrl + Alt) and let go. Hold it to talk, release to paste at your cursor. A normal key like [ or F9 won't type while Voxa is running.</small><button type="button" id="keyCap" style="text-align:left"></button></label>
+    <div class="shortcut-options">
+      <label class="tog"><input type="checkbox" id="twoBindings">Two style shortcuts (Windows)</label>
+      <p class="mute small">Click a talk key, press and hold your chosen keys, then release. Hold either shortcut to dictate with its own style. A bound key will not type while Voxa is running.</p>
+    </div>
+    <div class="shortcut-pairs">
+      <div class="shortcut-pair active" id="shortcut1" role="group" aria-labelledby="shortcut1Title">
+        <div class="shortcut-head"><h3 id="shortcut1Title">Casual shortcut</h3><span class="shortcut-state small" id="shortcut1State">Active</span></div>
+        <label class="f">Casual talk key<button type="button" id="keyCap" style="text-align:left"></button></label>
+        <p class="mute small" id="singleStyleNote">Uses the style selected on Home when separate shortcuts are off.</p>
+      </div>
+      <div class="shortcut-pair secondary" id="shortcut2" role="group" aria-labelledby="shortcut2Title">
+        <div class="shortcut-head"><h3 id="shortcut2Title">Formal shortcut</h3><span class="shortcut-state small" id="shortcut2State">Inactive</span></div>
+        <label class="f">Formal talk key<button type="button" id="keyCap2" style="text-align:left"></button></label>
+        <p class="mute small">Always uses the formal Email style.</p>
+      </div>
+    </div>
+    <div class="mute small" id="bindingStatus" hidden></div>
     <label class="f">Microphone<small>Which mic Voxa listens to when you hold the key. Plugged one in? Press Refresh microphones below.</small><select id="micSel"><option value="">System default</option></select></label>
     <div>
       <label class="tog"><input type="checkbox" id="hands">Hands-free: double-tap the talk key to lock recording on, tap once to stop</label>
@@ -261,8 +289,8 @@ const MODES=[
  {id:'raw',n:'Raw',d:'Exactly what the engine heard. No AI.',p:''}];
 const isWin=()=>plat==='win32';
 let D=null,sample=null,dict=null,plat='',home='',dir='',full=false,engineOk=false,regKey='';
-let st={cfg:{engine:'groq',groqKey:'',localCmd:'whisper-cli -m "%USERPROFILE%\\whisper\\ggml-base.en.bin" -f "{file}" -nt -np',hotkey:'CmdOrCtrl+Shift+Space',holdKeys:['ControlLeft','AltLeft'],mic:'',mode:'clean',autoPaste:true,aiClean:true,notify:false,custom:'Write like a confident founder: short sentences, no fluff.',wake:'Voxa',lang:'en',hands:true},hist:[],dict:[{from:'claude code',to:'Claude Code'},{from:'n eight n',to:'n8n'},{from:'go high level',to:'GoHighLevel'}],snips:[{trigger:'my booking link',text:'You can grab a time that works for you here: https://cal.com/your-link'}]};
-let phase='idle',t0=0,rec=null,liveTxt='',finals='';
+let st={cfg:{engine:'groq',groqKey:'',localCmd:'whisper-cli -m "%USERPROFILE%\\whisper\\ggml-base.en.bin" -f "{file}" -nt -np',hotkey:'CmdOrCtrl+Shift+Space',holdKeys:['ControlLeft','AltLeft'],mic:'',mode:'clean',autoPaste:true,aiClean:true,notify:false,custom:'Write like a confident founder: short sentences, no fluff.',wake:'Voxa',lang:'en',hands:true,twoBindings:false,holdKeys2:['ShiftLeft','AltLeft']},hist:[],dict:[{from:'claude code',to:'Claude Code'},{from:'n eight n',to:'n8n'},{from:'go high level',to:'GoHighLevel'}],snips:[{trigger:'my booking link',text:'You can grab a time that works for you here: https://cal.com/your-link'}]};
+let phase='idle',t0=0,rec=null,liveTxt='',finals='',recordingStyle='';
 
 /* ---------- storage ---------- */
 let saveT;
@@ -302,7 +330,19 @@ document.addEventListener('click',async e=>{const c=e.target.closest('[data-copy
  if(c){const h=st.hist.find(x=>x.t==c.dataset.copy);try{await navigator.clipboard.writeText(h.out);c.textContent='Copied'}catch{c.textContent='Select & copy'}setTimeout(()=>c.textContent='Copy',1400)}
  if(d){st.hist=st.hist.filter(x=>x.t!=d.dataset.del);save();renderRecent();renderHist()}});
 function renderChips(){$('#chips').innerHTML=MODES.map(m=>`<button class="chip" data-mode="${m.id}" aria-pressed="${st.cfg.mode===m.id}">${m.n}</button>`).join('');
- $('#modes').innerHTML=MODES.map(m=>`<button class="mode" data-mode="${m.id}" aria-pressed="${st.cfg.mode===m.id}"><b>${m.n}</b><span>${m.d}</span></button>`).join('')}
+ $('#modes').innerHTML=MODES.map(m=>`<button class="mode" data-mode="${m.id}" aria-pressed="${st.cfg.mode===m.id}"><b>${m.n}</b><span>${m.d}</span></button>`).join('');
+ renderBindings()}
+function renderBindings(){
+ const supported=!!D&&isWin();
+ $('#twoBindings').disabled=!supported;
+ $('#singleStyleNote').hidden=st.cfg.twoBindings;
+ $('#shortcut2').classList.toggle('active',st.cfg.twoBindings);
+ $('#shortcut2State').textContent=st.cfg.twoBindings?'Active':'Inactive';
+ $('#keyCap2').disabled=!supported||!st.cfg.twoBindings;
+ $('#bindingStatus').hidden=!st.cfg.twoBindings;
+ $('#bindingStatus').textContent=st.cfg.twoBindings?
+  st.cfg.holdKeys.map(keyName).join(' + ')+' -> Casual | '+st.cfg.holdKeys2.map(keyName).join(' + ')+' -> Formal':'';
+}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;st.cfg.mode=b.dataset.mode;save();renderChips();setTray()});
 function renderRows(){
  $('#dictRows').innerHTML=st.dict.map((d,i)=>`<div class="row"><input value="${esc(d.from)}" data-d="${i}" data-k="from"><input value="${esc(d.to)}" data-d="${i}" data-k="to"><button data-dx="${i}">Remove</button></div>`).join('')||'<div class="empty">No words yet.</div>';
@@ -318,6 +358,8 @@ function bindSettings(){const c=st.cfg;
  
  $('#customTxt').onchange=()=>{c.custom=$('#customTxt').value;save()};
  for(const k of ['autoPaste','aiClean','notify'])$('#'+k).onchange=()=>{c[k]=$('#'+k).checked;save()};$('#hands').onchange=()=>{c.hands=$('#hands').checked;save();startWatcher()}
+ $('#twoBindings').checked=c.twoBindings;
+ $('#twoBindings').onchange=()=>{if(phase!=='idle'){toast('Finish your dictation before changing shortcuts.');$('#twoBindings').checked=c.twoBindings;return}if($('#twoBindings').checked&&conflictingKeys(c.holdKeys,c.holdKeys2)){toast('Choose shortcuts that are not identical or contained within each other.');$('#twoBindings').checked=false;return}c.twoBindings=$('#twoBindings').checked;save();renderBindings();startWatcher()};
  $('#micSel').onchange=()=>{c.mic=$('#micSel').value;save();startWatcher()};$('#micRef').onclick=()=>startWatcher();renderMics()}
 
 /* ---------- status / banner ---------- */
@@ -367,7 +409,7 @@ Write-Output 'recording'
 Write-Output 'saved'
 `;
 const LOG=[];function log(m){LOG.unshift(new Date().toLocaleTimeString()+'  '+String(m).trim());LOG.length=Math.min(LOG.length,40);const d=$('#dbg');if(d)d.textContent=LOG.join('\n')}
-const HOLD_PS=`param([string]$Keys,[string]$Out,[string]$Flag,[string]$Mic,[string]$Lock)
+const HOLD_PS=`param([string]$Keys,[string]$Keys2,[string]$Out,[string]$Flag,[string]$Mic,[string]$Lock)
 $cs=@'
 using System; using System.Collections.Generic; using System.Diagnostics; using System.Runtime.InteropServices; using System.Threading; using System.Windows.Forms;
 public static class KH {
@@ -381,10 +423,16 @@ public static class KH {
  [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
  [DllImport("kernel32.dll",CharSet=CharSet.Unicode)] static extern IntPtr GetModuleHandle(string n);
  static Proc proc; static IntPtr hook;
- static HashSet<int> keys=new HashSet<int>(); static HashSet<int> down=new HashSet<int>(); static HashSet<int> swallowed=new HashSet<int>();
+ static HashSet<int> keys=new HashSet<int>(); static HashSet<int> down=new HashSet<int>(); static HashSet<int> swallowed=new HashSet<int>(); static int[][] groups;
+ public static volatile int ActiveGroup=-1;
  public static volatile bool Active; public static volatile bool Ready; static int last=Environment.TickCount;
  public static int IdleMs(){ return unchecked(Environment.TickCount-last); }
- public static void Reset(){ down.Clear(); swallowed.Clear(); Active=false; }
+ public static void Reset(){ down.Clear(); swallowed.Clear(); Active=false; ActiveGroup=-1; }
+ public static int Match(int[][] bindings,int[] pressed){
+  var held=new HashSet<int>(pressed);
+  for(int i=0;i<bindings.Length;i++){if(bindings[i].Length==0)continue;bool all=true;foreach(int k in bindings[i])if(!held.Contains(k))all=false;if(all)return i;}
+  return -1;
+ }
  static bool IsMod(int v){ return (v>=0xA0&&v<=0xA5)||v==0x5B||v==0x5C||(v>=0x10&&v<=0x12); }
  static IntPtr Cb(int n, IntPtr w, IntPtr l){
   try{
@@ -393,18 +441,17 @@ public static class KH {
     long ex=Marshal.ReadIntPtr(l,16).ToInt64(); bool mine=((fl&0x10)!=0 && ex==0x564F5841L);
     if(!mine && keys.Contains(vk)){
      bool dn=(msg==0x100||msg==0x104); bool up=(msg==0x101||msg==0x105); bool swallow=false;
-     if(dn){ last=Environment.TickCount; down.Add(vk); if(!IsMod(vk)){ bool others=true; foreach(int k in keys){ if(k!=vk && !down.Contains(k)) others=false; } if(others){ swallowed.Add(vk); swallow=true; } } }
+     if(dn){ last=Environment.TickCount; down.Add(vk); if(!IsMod(vk)){ foreach(int[] group in groups){ bool others=true; foreach(int k in group){ if(k!=vk && !down.Contains(k)) others=false; } if(Array.IndexOf(group,vk)>=0&&others){ swallowed.Add(vk); swallow=true; break; } } } }
      else if(up){ down.Remove(vk); if(swallowed.Remove(vk)) swallow=true; }
-     bool all=true; foreach(int k in keys){ if(!down.Contains(k)) all=false; }
-     Active=all;
+     int[] pressed=new int[down.Count];down.CopyTo(pressed);ActiveGroup=Match(groups,pressed);Active=ActiveGroup>=0;
      if(swallow) return (IntPtr)1;
     }
    }
   }catch(Exception){}
   return CallNextHookEx(hook,n,w,l);
  }
- public static void Start(int[] ks){
-  foreach(int k in ks) keys.Add(k);
+ public static void Start(int[] ks,int[] secondary){
+  groups=new int[][]{ks,secondary};foreach(int[] group in groups)foreach(int k in group)keys.Add(k);
   Thread t=new Thread(delegate(){
    proc=Cb; hook=SetWindowsHookEx(13,proc,GetModuleHandle(Process.GetCurrentProcess().MainModule.ModuleName),0); Ready=(hook!=IntPtr.Zero);
    MSG m; while(GetMessage(out m,IntPtr.Zero,0,0)>0){ TranslateMessage(ref m); DispatchMessage(ref m); }
@@ -449,7 +496,8 @@ function SetFlag($v){ try{ [IO.File]::WriteAllText($Flag,$v) }catch{} }
 function Warm(){ [void][M.W]::mciSendString('open new type waveaudio alias h',$null,0,$z); [void][M.W]::mciSendString('set h time format ms bitspersample 16 channels 1 samplespersec 16000 alignment 2 bytespersec 32000',$null,0,$z); if($id -ge 0){ $rc=[M.W]::mciSendString(('set h input '+$id),$null,0,$z); if($rc -ne 0){ Write-Output ('warn microphone select failed, code '+$rc) } } }
 function MicName([int]$i){ $b=New-Object byte[] 80; [void][M.W]::waveInGetDevCaps([IntPtr]$i,$b,80); ([Text.Encoding]::Unicode.GetString($b,8,64)).Split([char]0)[0] }
 [int[]]$ks=$Keys.Split(',') | ForEach-Object { [int]$_ }
-[KH]::Start($ks)
+[int[]]$ks2=@();if($Keys2){$ks2=$Keys2.Split(',') | ForEach-Object { [int]$_ }}
+[KH]::Start($ks,$ks2)
 [KH]::ReadStdin()
 for($i=0;$i -lt 40 -and -not [KH]::Ready;$i++){ Start-Sleep -Milliseconds 50 }
 $hook=[KH]::Ready
@@ -457,17 +505,30 @@ if(-not $hook){ Write-Output 'hookfail' }
 $id=-1;$nd=[M.W]::waveInGetNumDevs()
 for($i=0;$i -lt $nd;$i++){ $nm=MicName $i; Write-Output ('mic|'+$i+'|'+$nm); if($Mic -ne 'default' -and $nm -eq $Mic){ $id=$i } }
 if($Mic -ne 'default' -and $id -lt 0){ Write-Output 'warn selected microphone not found, using default' }
-$z=[IntPtr]::Zero;$on=$false;$locked=$false;$stopNext=$false;$prevA=$false;$t0=0;$lastTap=-100000
+$z=[IntPtr]::Zero;$on=$false;$locked=$false;$stopNext=$false;$ignoreUntilRelease=$false;$prevA=$false;$prevGroup=-1;$recordGroup=-1;$t0=0;$lastTap=-100000
 function Fin(){ [void][M.W]::mciSendString('stop h',$null,0,$z); SetFlag 'busy'; [void][M.W]::mciSendString(('save h "'+$Out+'"'),$null,0,$z); [void][M.W]::mciSendString('close h',$null,0,$z); Write-Output 'SAVED'; Warm; $script:on=$false; $script:locked=$false; $script:stopNext=$false }
 Warm
 Write-Output 'ready'
 while($true){
- if($hook){ $a=[KH]::Active } else { $a=$true; foreach($k in $ks){ if(([M.W]::GetAsyncKeyState($k) -band 0x8000) -eq 0){ $a=$false; break } } }
- if($a -and $on -and -not $locked -and $hook -and [KH]::IdleMs() -gt 2500){ [KH]::Reset(); $a=$false }
+ if($hook){$group=[KH]::ActiveGroup}else{
+  [int[]]$pressed=@(($ks+$ks2)|Select-Object -Unique|Where-Object {([M.W]::GetAsyncKeyState($_) -band 0x8000) -ne 0})
+  $group=[KH]::Match([int[][]]@($ks,$ks2),$pressed)
+ }
+ $a=$group -ge 0
+ if($on -and -not $locked){
+  if($group -ge 0 -and $group -ne $recordGroup){$ignoreUntilRelease=$true;$a=$false}
+  else{$a=$group -eq $recordGroup}
+ }
+ if($ignoreUntilRelease){if($group -lt 0){$ignoreUntilRelease=$false}else{$a=$false}}
+ if($a -and $on -and -not $locked -and $hook -and [KH]::IdleMs() -gt 2500){
+  $held=$true;$bound=if($recordGroup -eq 1){$ks2}else{$ks}
+  foreach($k in $bound){if(([M.W]::GetAsyncKeyState($k) -band 0x8000) -eq 0){$held=$false}}
+  if(-not $held){[KH]::Reset();$a=$false}
+ }
  $now=[Environment]::TickCount
- if($a -and -not $prevA){
+ if($a -and (-not $prevA -or (-not $on -and $group -ne $prevGroup))){
   if($locked){ $stopNext=$true }
-  else { $on=$true; [void][M.W]::mciSendString('record h',$null,0,$z); SetFlag 'rec'; Write-Output 'DOWN'; $t0=$now }
+  else { $on=$true;$recordGroup=$group;[void][M.W]::mciSendString('record h',$null,0,$z);SetFlag 'rec';Write-Output ('DOWN|'+$group);$t0=$now }
  } elseif(-not $a -and $prevA){
   if($locked){ if($stopNext){ Fin } }
   elseif($on){
@@ -477,7 +538,7 @@ while($true){
   }
  }
  if($locked -and -not $stopNext -and ($now-$t0) -gt 600000){ Fin }
- $prevA=$a
+ $prevA=$a;$prevGroup=$group
  Start-Sleep -Milliseconds 3
 }
 `;
@@ -568,32 +629,41 @@ const VK={ControlLeft:0xA2,ControlRight:0xA3,AltLeft:0xA4,AltRight:0xA5,ShiftLef
 function vkOf(c){if(VK[c])return VK[c];let m;if(m=/^F(\d+)$/.exec(c))return 0x6F+ +m[1];if(m=/^Key([A-Z])$/.exec(c))return m[1].charCodeAt(0);if(m=/^Digit(\d)$/.exec(c))return 0x30+ +m[1];if(m=/^Numpad(\d)$/.exec(c))return 0x60+ +m[1];return 0}
 const KN={BracketLeft:'[',BracketRight:']',Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/',Backslash:'\\',Minus:'-',Equal:'=',Backquote:'`'};
 function keyName(c){const m=/^(Control|Alt|Shift|Meta)(Left|Right)$/.exec(c);if(m)return m[2]+' '+(m[1]==='Meta'?'Win':m[1]==='Control'?'Ctrl':m[1]);return KN[c]||c.replace(/^(Key|Digit)/,'')}
-function showKey(){const b=$('#keyCap');if(b)b.textContent=st.cfg.holdKeys.map(keyName).join(' + ')}
+function showKey(){for(const [id,field] of [['keyCap','holdKeys'],['keyCap2','holdKeys2']])$('#'+id).textContent=(st.cfg[field]||[]).map(keyName).join(' + ')}
 const isModCode=c=>/^(Control|Alt|Shift|Meta)(Left|Right)$/.test(c);
-$('#keyCap').onclick=()=>{const w=watcher;watcher=null;wReady=false;try{w&&w.kill()}catch{}
- const b=$('#keyCap'),down=new Set();b.textContent='Press your key now…';b.focus();let done=false;
+function conflictingKeys(a,b){return a.length>0&&b.length>0&&(a.every(k=>b.includes(k))||b.every(k=>a.includes(k)))}
+function captureKey(id,field){if(phase!=='idle'){toast('Finish your dictation before changing shortcuts.');return}if(field==='holdKeys2'&&!st.cfg.twoBindings)return;const w=watcher;watcher=null;wReady=false;try{w&&w.kill()}catch{}
+ const b=$('#'+id),down=new Set();b.textContent='Press your key now…';b.focus();let done=false;
  const end=ok=>{if(done)return;done=true;removeEventListener('keydown',onD,true);removeEventListener('keyup',onU,true);
-  if(ok){const ks=[...down].filter(vkOf).slice(0,3);if(ks.length){st.cfg.holdKeys=ks;save();log('talk key set to '+ks.join(' + '))}else toast("That key can't be used. Try another.")}
+  if(ok){const ks=[...down].filter(vkOf).slice(0,3),other=st.cfg[field==='holdKeys'?'holdKeys2':'holdKeys'];
+   if(st.cfg.twoBindings&&conflictingKeys(ks,other)){toast('Choose shortcuts that are not identical or contained within each other.')}
+   else if(ks.length){st.cfg[field]=ks;save();log('talk key set to '+ks.join(' + '))}else toast("That key can't be used. Try another.")}
   startWatcher();showKey();status()};
  const onD=e=>{e.preventDefault();e.stopPropagation();if(e.repeat)return;if(e.code==='Escape'){down.clear();return end(false)}
   down.add(e.code);b.textContent=[...down].map(keyName).join(' + ');if(!isModCode(e.code))setTimeout(()=>end(true),120)};
  const onU=e=>{e.preventDefault();e.stopPropagation();if(down.size&&[...down].every(isModCode))end(true)};
- addEventListener('keydown',onD,true);addEventListener('keyup',onU,true)};
+ addEventListener('keydown',onD,true);addEventListener('keyup',onU,true)}
+$('#keyCap').onclick=()=>captureKey('keyCap','holdKeys');
+$('#keyCap2').onclick=()=>captureKey('keyCap2','holdKeys2');
 let watcher=null,holdSkip=false,wReady=false,wErr='';
 async function startWatcher(){if(!full||!isWin())return;try{if(watcher)await watcher.kill()}catch{}watcher=null;
  const vks=st.cfg.holdKeys.map(vkOf).filter(Boolean);if(!vks.length)return;
+ const vks2=st.cfg.twoBindings?st.cfg.holdKeys2.map(vkOf).filter(Boolean):[];
+ if(st.cfg.twoBindings&&(!vks2.length||conflictingKeys(st.cfg.holdKeys,st.cfg.holdKeys2))){toast('Choose two shortcuts that are not identical or contained within each other.');return}
  try{await D.fs.writeFile(dir+'/hold.ps1',HOLD_PS,'utf8')}catch(e){return log('cannot write hold.ps1: '+e.message)}
- const out=wp(dir+'/hold.wav'),p=D.childProcess.spawn('powershell',['-NoProfile','-ExecutionPolicy','Bypass','-File',wp(dir+'/hold.ps1'),'-Keys',vks.join(','),'-Out',out,'-Flag',wp(dir+'/state.flag'),'-Mic',st.cfg.mic||'default','-Lock',st.cfg.hands===false?'0':'1']);watcher=p;micsTmp=[];wReady=false;wErr='';let buf='';
+ const args=['-NoProfile','-ExecutionPolicy','Bypass','-File',wp(dir+'/hold.ps1'),'-Keys',vks.join(','),'-Out',wp(dir+'/hold.wav'),'-Flag',wp(dir+'/state.flag'),'-Mic',st.cfg.mic||'default','-Lock',st.cfg.hands===false?'0':'1'];
+ if(st.cfg.twoBindings)args.push('-Keys2',vks2.join(','));
+ const out=wp(dir+'/hold.wav'),p=D.childProcess.spawn('powershell',args);watcher=p;micsTmp=[];wReady=false;wErr='';let buf='';
  p.stdout.on('data',c=>{buf+=c;let i;while((i=buf.indexOf('\n'))>=0){const l=buf.slice(0,i).trim();buf=buf.slice(i+1);onHold(l,out)}});
  p.stderr.on('data',c=>{wErr+=c;log('watcher: '+c)});p.on('error',e=>log('watcher error: '+e.message));p.on('exit',c=>{if(watcher===p){watcher=null;wReady=false;log('key watcher stopped (code '+c+')');toast('The key listener stopped. '+String(wErr).slice(0,220));status()}});
- log('starting key watcher for '+st.cfg.holdKeys.join('+'))}
+ log('starting key watcher for '+st.cfg.holdKeys.join('+')+(st.cfg.twoBindings?' and '+st.cfg.holdKeys2.join('+'):''))}
 let micsTmp=[],mics=[],pendingPaste=null;
 function renderMics(){const sel=$('#micSel');if(!sel)return;const cur=st.cfg.mic||'';let h='<option value="">System default</option>'+mics.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');if(cur&&!mics.includes(cur))h+=`<option value="${esc(cur)}">${esc(cur)} (not connected)</option>`;sel.innerHTML=h;sel.value=cur}
 function onHold(l,out){if(l.startsWith('mic|')){micsTmp.push(l.split('|').slice(2).join('|'));return}
  if(l==='ready'){mics=micsTmp;renderMics();wReady=true;status();log('key watcher ready, '+mics.length+' microphones');return}
  if(l==='pasted'||l.startsWith('pasteerr')){if(pendingPaste){pendingPaste(l);pendingPaste=null}return}
  if(l.startsWith('warn')){log(l);return}if(l==='hookfail'){log('keyboard hook failed: the key will still type');return}
- if(l==='DOWN'){log('key down');if(phase==='idle'){holdSkip=false;phase='rec';t0=performance.now();ui()}else holdSkip=true;return}
+ if(l==='DOWN'||l.startsWith('DOWN|')){const group=l==='DOWN'?0:Number(l.slice(5));if(!Number.isInteger(group)||group<0||group>1){log('invalid shortcut group: '+l);return}log('key down (shortcut '+(group+1)+')');if(phase==='idle'){holdSkip=false;recordingStyle=st.cfg.twoBindings?(group===1?'email':'chat'):st.cfg.mode;phase='rec';t0=performance.now();ui()}else holdSkip=true;return}
  if(l==='SAVED'){log('key released');if(holdSkip||phase!=='rec'){holdSkip=false;return}holdProcess(out)}}
 async function holdProcess(out){phase='busy';ui();const t1=performance.now();
  try{const sz=(await D.fs.stat(out)).size,secs=Math.max(0,(sz-44)/32000);log('recorded '+secs.toFixed(1)+'s');
@@ -634,7 +704,7 @@ async function transcribe(wav){const c=st.cfg;let f=wav.path;if(!f){f=dir+'/rec.
 
 /* ---------- start / stop ---------- */
 async function toggle(fromClick){if(phase==='busy')return;if(phase==='rec')return stop();return start(fromClick)}
-async function start(fromClick){const c=st.cfg;
+async function start(fromClick){const c=st.cfg;recordingStyle=c.mode;
  if(c.engine==='builtin'){if(!dict){toast('Built-in dictation only works inside Claude. Pick another engine in Settings.');return}
   finals='';liveTxt='';const p=dict.start();phase='rec';ui();p.catch(e=>{phase='idle';ui();toast(e?.code==='not_granted'||/not_granted/.test(e)?'Microphone access was declined.':'Could not start dictation.')});return}
  if(!engineOk){$('[data-v=settings]').click();toast('Finish engine setup first.');return}
@@ -674,19 +744,19 @@ function voiceCmds(s){let enter=false;
  s=s.replace(/[\s,.]*\bnew\s+paragraph\b[\s,.]*/gi,' [[NP]] ').replace(/[\s,.]*\b(new\s+line|next\s+line)\b[\s,.]*/gi,' [[NL]] ');
  return {s:s.trim(),enter}}
 function fixTokens(s){return s.replace(/\s*\[\[NP\]\]\s*/g,'\n\n').replace(/\s*\[\[NL\]\]\s*/g,'\n').replace(/(\n)([a-z])/g,(m,a,b)=>a+b.toUpperCase()).trim()}
-async function finish(raw,secs,t1){const c=st.cfg;let out;const tf=performance.now();let enter=false,trail='';
+async function finish(raw,secs,t1){const mode=recordingStyle||st.cfg.mode,c={...st.cfg,mode};let out;const tf=performance.now();let enter=false,trail='';
  const wk=new RegExp('^\\s*(hey|ok|okay)[,]?\\s+'+c.wake.replace(/[^\w]/g,'')+'[,.!]?\\s*','i');
  if(wk.test(raw)){const ins=raw.replace(wk,'');setState('Thinking…');const sel=await grabSelection();
   out=await ai(sel?`You are a writing assistant inside a dictation app. Apply this spoken instruction to the selected text and return ONLY the rewritten text, nothing else.\nInstruction: ${ins}\nSelected text:\n"""${sel}"""`:`You are a writing assistant inside a dictation app. Do what this spoken instruction asks and return ONLY the text to insert at the cursor, nothing else (no preamble, no quotes).\nInstruction: ${ins}`,true);
   if(out==null){phase='idle';ui();toast(c.engine==='groq'?'Command Mode could not reach Groq. Check your key and try again.':'Command Mode needs the Groq engine. Pick it in Settings.');return}}
- else{const vc=voiceCmds(raw);enter=vc.enter;let s=applySnips(applyDict(vc.s));s=s.replace(/(\[\[N[PL]\]\]\s*)+$/,m=>{trail=m.includes('NP')?'\n\n':'\n';return ''});const m=MODES.find(x=>x.id===c.mode);
-  if(c.mode==='raw'||!c.aiClean||(c.mode==='clean'&&words(s)<7&&!NEEDAI.test(s)))out=c.mode==='raw'?s:basic(s);
-  else{setState('Polishing…');const instr=c.mode==='custom'?c.custom:m.p;const terms=st.dict.map(d=>d.to).join(', ');
-   out=await ai(`${instr}\nSpell these terms exactly: ${terms||'(none)'}.\nKeep any URLs or snippet text exactly as written. ${SMART}\nReturn ONLY the final text with no preamble, quotes or explanation.\nDictated text:\n"""${s}"""`,c.mode==='email'||c.mode==='custom');
+ else{const vc=voiceCmds(raw);enter=vc.enter;let s=applySnips(applyDict(vc.s));s=s.replace(/(\[\[N[PL]\]\]\s*)+$/,m=>{trail=m.includes('NP')?'\n\n':'\n';return ''});const m=MODES.find(x=>x.id===mode);
+  if(mode==='raw'||!c.aiClean||(mode==='clean'&&words(s)<7&&!NEEDAI.test(s)))out=mode==='raw'?s:basic(s);
+  else{setState('Polishing…');const instr=mode==='custom'?c.custom:m.p;const terms=st.dict.map(d=>d.to).join(', ');
+   out=await ai(`${instr}\nSpell these terms exactly: ${terms||'(none)'}.\nKeep any URLs or snippet text exactly as written. ${SMART}\nReturn ONLY the final text with no preamble, quotes or explanation.\nDictated text:\n"""${s}"""`,mode==='email'||mode==='custom');
    if(out==null)out=basic(s);out=applyDict(out)}out=fixTokens(out)+trail}
- const h={t:Date.now(),raw,out,words:words(out),rw:words(raw),secs,mode:c.mode};st.hist.unshift(h);st.hist=st.hist.slice(0,500);if(c.engine==='groq'){(st.use=st.use||[]).push({t:h.t,secs});st.use.sort((a,b)=>a.t-b.t)}save();renderRecent();
+ const h={t:Date.now(),raw,out,words:words(out),rw:words(raw),secs,mode};st.hist.unshift(h);st.hist=st.hist.slice(0,500);if(c.engine==='groq'){(st.use=st.use||[]).push({t:h.t,secs});st.use.sort((a,b)=>a.t-b.t)}save();renderRecent();
  if(c.autoPaste&&full){setState('Pasting…');const tp=performance.now();const ok=await paste(out);if(ok&&enter&&watcher){try{await watcher.stdin.write('K:enter\n')}catch{}}log('cleanup '+Math.round(tp-tf)+' ms, paste '+Math.round(performance.now()-tp)+' ms'+(t1?', total '+Math.round(performance.now()-t1)+' ms':''));if(c.notify&&ok)D.notification?.show({body:'Pasted '+h.words+' words'}).catch(()=>{})}
- phase='idle';ui();$('#live').textContent=out}
+ phase='idle';recordingStyle='';ui();$('#live').textContent=out}
 async function paste(text){if(isWin()){try{const f=dir+'/out.txt';await D.fs.writeFile(f,text,'utf8');
  if(watcher){const res=new Promise(r=>{pendingPaste=r;setTimeout(()=>r('timeout'),4000)});await watcher.stdin.write('P:'+wp(f)+'\n');const l=await res;pendingPaste=null;if(l==='pasted'){log('pasted '+text.length+' chars');return true}log('fast paste failed ('+l+'), using fallback')}
  await D.fs.writeFile(dir+'/paste.ps1',PASTE_PS,'utf8');
@@ -700,7 +770,7 @@ async function pasteOld(text){try{const f=dir+'/out.txt';await D.fs.writeFile(f,
  const r=await D.childProcess.exec(cmd,{timeout:10000});if(r.code!==0)throw new Error(r.stderr||'paste failed');return true}
  catch(e){toast('Copied to history, but paste failed: '+(e.message||e).slice(0,140));return false}}
 function ui(){const t=$('#talk');t.classList.toggle('rec',phase==='rec');t.classList.toggle('busy',phase==='busy');t.setAttribute('aria-label',phase==='rec'?'Stop dictation':'Start dictation');
- setState(phase==='rec'?'Listening…':phase==='busy'?'Working…':'Ready to listen');if(phase==='rec')$('#live').textContent=st.cfg.engine==='builtin'?'…':'Keep holding while you talk. Let go to paste.';
+ setState(phase==='rec'?'Listening…':phase==='busy'?'Working…':'Ready to listen');if(phase==='rec')$('#live').textContent=st.cfg.engine==='builtin'?'…':'Style: '+(MODES.find(m=>m.id===recordingStyle)?.n||'')+'. Keep holding while you talk. Let go to paste.';
  cancelAnimationFrame(raf);draw();setTray();flag(phase==='rec'?'rec':phase==='busy'?'busy':'idle')}
 $('#talk').onclick=()=>toggle(true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&phase==='rec'&&rec){rec.stop();rec=null;phase='idle';ui();toast('Cancelled.')}});
