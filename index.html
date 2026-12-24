@@ -54,7 +54,6 @@ main{padding:clamp(20px,3vw,40px);max-width:1040px;width:100%}
     <button data-v="home" aria-current="true">Home</button>
     <button data-v="features">Features</button>
     <button data-v="history">History</button>
-    <button data-v="style">Style</button>
     <button data-v="dict">Dictionary</button>
     <button data-v="snips">Snippets</button>
     <button data-v="settings">Settings</button>
@@ -76,9 +75,6 @@ main{padding:clamp(20px,3vw,40px);max-width:1040px;width:100%}
 .state{font-size:clamp(24px,3vw,34px);font-weight:600;line-height:1.1}
 .wave{height:64px;position:relative}.wave canvas{position:absolute;inset:0;width:100%;height:100%}
 .live{min-height:48px;color:#e0cfd9;font-size:17px}
-.chips{display:flex;gap:6px;flex-wrap:wrap}
-.chip{min-height:34px;border-radius:99px;border:1px solid #5a3350;background:none;color:#f7f2f5;font-size:14px}
-.chip[aria-pressed=true]{background:#ff2e93;color:#fff;border-color:#ff2e93}
 .usage{margin:22px 0 0;display:grid;gap:10px}
 .ur{display:grid;grid-template-columns:110px minmax(0,1fr) minmax(0,190px);gap:12px;align-items:center;font-size:13px}
 .ur span{color:var(--mute)}.ur em{font-style:normal;text-align:right}
@@ -93,7 +89,7 @@ main{padding:clamp(20px,3vw,40px);max-width:1040px;width:100%}
 .stats div{padding:14px 12px 14px 0}
 .stats b{display:block;font-size:clamp(24px,3vw,32px);font-weight:600;white-space:nowrap}
 .stats span{font-size:13px;color:var(--mute)}
-@media(max-width:600px){.console{grid-template-columns:1fr;justify-items:center;text-align:center}.cons-r{width:100%}.chips{justify-content:center}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.console{grid-template-columns:1fr;justify-items:center;text-align:center}.cons-r{width:100%}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <section class="view on" id="v-home">
   <div class="console">
@@ -102,7 +98,6 @@ main{padding:clamp(20px,3vw,40px);max-width:1040px;width:100%}
       <div class="state" id="state">Ready to listen</div>
       <div class="wave"><canvas id="wave"></canvas></div>
       <div class="live" id="live">Hold your talk key, speak, let go. Clean text lands wherever your cursor is.</div>
-      <div class="chips" id="chips"></div>
     </div>
   </div>
   <div class="usage" id="usage">
@@ -143,17 +138,13 @@ main{padding:clamp(20px,3vw,40px);max-width:1040px;width:100%}
   <div class="fgrid">
     <div class="fc"><h3><b>01</b>Hold to talk</h3><p>Hold your talk key, speak, let go. The text pastes wherever your cursor is blinking, in any app.</p><div class="try">Set your key in Settings. Click the box, press a key.</div></div>
     <div class="fc"><h3><b>02</b>Hands-free</h3><p>For long dictation: double-tap the talk key to lock recording on. Tap it once more to stop.</p><div class="try">Tap, tap, talk as long as you want, tap.</div></div>
-    <div class="fc"><h3><b>03</b>Auto clean-up</h3><p>Removes ums and false starts, adds punctuation and capital letters.</p><div class="try">"um so like send it tomorrow" becomes "Send it tomorrow."</div></div>
-    <div class="fc"><h3><b>04</b>Backtrack</h3><p>Change your mind mid-sentence. Voxa keeps only the correction.</p><div class="try">"Coffee at 2, actually 3" becomes "Coffee at 3."</div></div>
-    <div class="fc"><h3><b>05</b>Smart lists</h3><p>Say numbers or "first, second" and Voxa writes a numbered list.</p><div class="try">"one eggs two milk three bread" becomes a 3-line list.</div></div>
-    <div class="fc"><h3><b>06</b>Voice commands</h3><p>Say "new line" or "new paragraph" for breaks. End with "press enter" to hit Enter after pasting.</p><div class="try">"Sounds good new line thanks press enter"</div></div>
-    <div class="fc"><h3><b>07</b>Command Mode</h3><p>Select text in any app, hold your key and say "Hey Voxa" plus an instruction. Voxa rewrites the selection. With nothing selected, it writes new text.</p><div class="try">"Hey Voxa, make this more formal"</div></div>
-    <div class="fc"><h3><b>08</b>Styles</h3><p>Pick how Voxa writes: Clean, Email, Chat, AI prompt, Notes, or your own Custom style.</p><div class="try">Open the Style tab and click one.</div></div>
-    <div class="fc"><h3><b>09</b>Dictionary</h3><p>Teach Voxa names, brands and jargon so they are always spelled right.</p><div class="try">"n eight n" becomes "n8n"</div></div>
-    <div class="fc"><h3><b>10</b>Snippets</h3><p>Say a short phrase and Voxa pastes the full text, like a link or an intro.</p><div class="try">"my booking link" pastes your whole link.</div></div>
-    <div class="fc"><h3><b>11</b>Any language</h3><p>Choose a language or set Auto-detect, and Voxa follows what you speak.</p><div class="try">Settings, Language.</div></div>
-    <div class="fc"><h3><b>12</b>Pick your mic</h3><p>Choose which microphone Voxa listens to, like a headset or a desk mic.</p><div class="try">Settings, Microphone.</div></div>
-    <div class="fc"><h3><b>13</b>Usage bar</h3><p>See how much of your free Groq audio limit you used this hour and today, and when it frees up.</p><div class="try">On the Home screen.</div></div>
+    <div class="fc"><h3><b>03</b>Deterministic clean-up</h3><p>Removes common filler words, fixes spacing and punctuation, and capitalizes the result without AI rewriting.</p><div class="try">"um so send it tomorrow" becomes "So send it tomorrow."</div></div>
+    <div class="fc"><h3><b>04</b>Voice commands</h3><p>Say "new line" or "new paragraph" for breaks. End with "press enter" to hit Enter after pasting.</p><div class="try">"Sounds good new line thanks press enter"</div></div>
+    <div class="fc"><h3><b>05</b>Dictionary</h3><p>Teach Voxa names, brands and jargon so they are always spelled right.</p><div class="try">"n eight n" becomes "n8n"</div></div>
+    <div class="fc"><h3><b>06</b>Snippets</h3><p>Say a short phrase and Voxa pastes the full text, like a link or an intro.</p><div class="try">"my booking link" pastes your whole link.</div></div>
+    <div class="fc"><h3><b>07</b>Any language</h3><p>Choose a language or set Auto-detect, and Voxa follows what you speak.</p><div class="try">Settings, Language.</div></div>
+    <div class="fc"><h3><b>08</b>Pick your mic</h3><p>Choose which microphone Voxa listens to, like a headset or a desk mic.</p><div class="try">Settings, Microphone.</div></div>
+    <div class="fc"><h3><b>09</b>Usage bar</h3><p>See how much of your free Groq audio limit you used this hour and today, and when it frees up.</p><div class="try">On the Home screen.</div></div>
   </div>
 </section>
 
@@ -163,20 +154,9 @@ main{padding:clamp(20px,3vw,40px);max-width:1040px;width:100%}
 </section>
 
 <style>
-.modes{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
-.mode{border:1px solid var(--line);border-radius:14px;padding:16px;text-align:left;min-height:120px;display:block;width:100%;background:var(--card)}
-.mode[aria-pressed=true]{border:2px solid var(--ink);background:var(--bg)}
-.mode b{display:block;font-size:18px;margin-bottom:4px}
-.mode span{font-size:14px;color:var(--mute)}
 label.f{display:grid;gap:6px;margin:16px 0;font-weight:500}
 label.f small{font-weight:400;color:var(--mute);font-size:14px}
 </style>
-<section class="view" id="v-style">
-  <div class="head"><h1>Style</h1><p class="mute small" style="margin:0">How Voxa rewrites what you say before it pastes.</p></div>
-  <div class="modes" id="modes"></div>
-  <label class="f">Custom style instructions<small>Used when the Custom style is picked.</small><textarea id="customTxt" rows="4"></textarea></label>
-  <label class="f">Wake phrase name<small>Start with “Hey <span id="wakeEx">Voxa</span>, …” to give a command instead of dictating. Select text first and Voxa rewrites it in place.</small><input id="wake"></label>
-</section>
 
 <style>
 .rows{display:grid;gap:8px;margin-top:8px}
@@ -227,7 +207,6 @@ code{font-size:13px;background:var(--plane);padding:2px 6px;border-radius:6px;ov
     <div>
       <label class="tog"><input type="checkbox" id="hands">Hands-free: double-tap the talk key to lock recording on, tap once to stop</label>
       <label class="tog"><input type="checkbox" id="autoPaste">Paste into the active app</label>
-      <label class="tog"><input type="checkbox" id="aiClean">AI clean-up with Claude</label>
       <label class="tog"><input type="checkbox" id="notify">Notify when text is pasted</label>
     </div>
     <h2>Usage</h2>
@@ -251,17 +230,9 @@ code{font-size:13px;background:var(--plane);padding:2px 6px;border-radius:6px;ov
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const MODES=[
- {id:'clean',n:'Clean',d:'Removes ums and repeats, fixes punctuation. Keeps your words.',p:'Clean up this dictated text: remove filler words (um, uh, like, you know), false starts and repetitions, fix punctuation, capitalization and obvious mis-hearings. Keep the speaker\'s wording, tone and meaning. If the speaker corrects themselves ("no wait, I mean…"), keep only the correction.'},
- {id:'email',n:'Email',d:'Polished, friendly and professional, with paragraphs.',p:'Turn this dictated text into a polished, friendly, professional email body. Use short paragraphs. Keep every fact and request. Do not invent a subject, names or a signature that were not said.'},
- {id:'chat',n:'Chat',d:'Short and casual for Slack, Discord or texts.',p:'Turn this dictated text into a short, casual chat message for Slack or a text. Lowercase is fine, no greeting or sign-off, keep it brief and natural.'},
- {id:'prompt',n:'AI prompt',d:'Clear, structured instructions for Claude Code, Cursor or ChatGPT.',p:'Turn this dictated text into a clear, well-structured prompt for an AI coding assistant. Keep every requirement, file name and technical term exactly. Use short paragraphs or a numbered list of steps where it helps. Do not add requirements that were not said.'},
- {id:'notes',n:'Notes',d:'Bullet points you can scan later.',p:'Turn this dictated text into concise bullet-point notes using "- " bullets. Keep every fact, number, name and action item.'},
- {id:'custom',n:'Custom',d:'Your own instructions, below.',p:''},
- {id:'raw',n:'Raw',d:'Exactly what the engine heard. No AI.',p:''}];
 const isWin=()=>plat==='win32';
-let D=null,sample=null,dict=null,plat='',home='',dir='',full=false,engineOk=false,regKey='';
-let st={cfg:{engine:'groq',groqKey:'',localCmd:'whisper-cli -m "%USERPROFILE%\\whisper\\ggml-base.en.bin" -f "{file}" -nt -np',hotkey:'CmdOrCtrl+Shift+Space',holdKeys:['ControlLeft','AltLeft'],mic:'',mode:'clean',autoPaste:true,aiClean:true,notify:false,custom:'Write like a confident founder: short sentences, no fluff.',wake:'Voxa',lang:'en',hands:true},hist:[],dict:[{from:'claude code',to:'Claude Code'},{from:'n eight n',to:'n8n'},{from:'go high level',to:'GoHighLevel'}],snips:[{trigger:'my booking link',text:'You can grab a time that works for you here: https://cal.com/your-link'}]};
+let D=null,dict=null,plat='',home='',dir='',full=false,engineOk=false,regKey='';
+let st={cfg:{engine:'groq',groqKey:'',localCmd:'whisper-cli -m "%USERPROFILE%\\whisper\\ggml-base.en.bin" -f "{file}" -nt -np',hotkey:'CmdOrCtrl+Shift+Space',holdKeys:['ControlLeft','AltLeft'],mic:'',autoPaste:true,notify:false,lang:'en',hands:true},hist:[],dict:[{from:'claude code',to:'Claude Code'},{from:'n eight n',to:'n8n'},{from:'go high level',to:'GoHighLevel'}],snips:[{trigger:'my booking link',text:'You can grab a time that works for you here: https://cal.com/your-link'}]};
 let phase='idle',t0=0,rec=null,liveTxt='',finals='';
 
 /* ---------- storage ---------- */
@@ -272,7 +243,7 @@ function save(){clearTimeout(saveT);saveT=setTimeout(async()=>{const j=JSON.stri
 async function load(){let j=null;
  if(full&&dir){try{j=await D.fs.readFile(dir+'/voxa-data.json','utf8')}catch{}}
  if(!j){try{j=localStorage.getItem('voxa')}catch{}}
- if(j){try{const o=JSON.parse(j);st={...st,...o,cfg:{...st.cfg,...o.cfg}}}catch{}}}
+ if(j){try{const o=JSON.parse(j),cfg={...st.cfg,...o.cfg};delete cfg.mode;delete cfg.aiClean;delete cfg.custom;delete cfg.wake;st={...st,...o,cfg}}catch{}}}
 
 /* ---------- UI ---------- */
 $('#nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;$$('#nav button').forEach(x=>x.setAttribute('aria-current',x===b));$$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.v));if(b.dataset.v==='history')renderHist()};
@@ -294,16 +265,13 @@ function renderStats(){renderUsage();
  const saved=Math.max(0,st.hist.reduce((a,h)=>a+h.words/40-h.secs/60,0));$('#sSaved').textContent=saved>=60?(saved/60).toFixed(1)+'h':Math.round(saved)+'m';
  $('#sCount').textContent=st.hist.length}
 function when(t){const d=new Date(t);return d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+' · '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}
-function entryHTML(h){const m=MODES.find(x=>x.id===h.mode);return `<div class="entry"><p>${esc(h.out)}</p><div class="acts"><button data-copy="${h.t}">Copy</button><button data-del="${h.t}" aria-label="Delete">✕</button></div><div class="meta">${esc(when(h.t))} · ${esc(m?m.n:h.mode)} · ${h.words} words · ${h.secs.toFixed(1)}s</div></div>`}
+function entryHTML(h){return `<div class="entry"><p>${esc(h.out)}</p><div class="acts"><button data-copy="${h.t}">Copy</button><button data-del="${h.t}" aria-label="Delete">✕</button></div><div class="meta">${esc(when(h.t))} · ${h.words} words · ${h.secs.toFixed(1)}s</div></div>`}
 function renderRecent(){const r=st.hist.slice(0,4);$('#recent').innerHTML=r.length?r.map(entryHTML).join(''):'<div class="empty">Nothing yet. Your first dictation shows up here.</div>';renderStats()}
 function renderHist(){const q=$('#q').value.toLowerCase();const r=st.hist.filter(h=>!q||h.out.toLowerCase().includes(q)||h.raw.toLowerCase().includes(q));$('#hist').innerHTML=r.length?r.map(entryHTML).join(''):'<div class="empty">'+(q?'No matches.':'No history yet.')+'</div>'}
 $('#q').oninput=renderHist;
 document.addEventListener('click',async e=>{const c=e.target.closest('[data-copy]'),d=e.target.closest('[data-del]');
  if(c){const h=st.hist.find(x=>x.t==c.dataset.copy);try{await navigator.clipboard.writeText(h.out);c.textContent='Copied'}catch{c.textContent='Select & copy'}setTimeout(()=>c.textContent='Copy',1400)}
  if(d){st.hist=st.hist.filter(x=>x.t!=d.dataset.del);save();renderRecent();renderHist()}});
-function renderChips(){$('#chips').innerHTML=MODES.map(m=>`<button class="chip" data-mode="${m.id}" aria-pressed="${st.cfg.mode===m.id}">${m.n}</button>`).join('');
- $('#modes').innerHTML=MODES.map(m=>`<button class="mode" data-mode="${m.id}" aria-pressed="${st.cfg.mode===m.id}"><b>${m.n}</b><span>${m.d}</span></button>`).join('')}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;st.cfg.mode=b.dataset.mode;save();renderChips();setTray()});
 function renderRows(){
  $('#dictRows').innerHTML=st.dict.map((d,i)=>`<div class="row"><input value="${esc(d.from)}" data-d="${i}" data-k="from"><input value="${esc(d.to)}" data-d="${i}" data-k="to"><button data-dx="${i}">Remove</button></div>`).join('')||'<div class="empty">No words yet.</div>';
  $('#snipRows').innerHTML=st.snips.map((d,i)=>`<div class="row"><input value="${esc(d.trigger)}" data-s="${i}" data-k="trigger"><input value="${esc(d.text)}" data-s="${i}" data-k="text"><button data-sx="${i}">Remove</button></div>`).join('')||'<div class="empty">No snippets yet.</div>'}
@@ -312,12 +280,11 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-dx]'),b=e.
 $('#dictAdd').onsubmit=e=>{e.preventDefault();st.dict.unshift({from:$('#dFrom').value.trim(),to:$('#dTo').value.trim()});$('#dFrom').value=$('#dTo').value='';save();renderRows()};
 $('#snipAdd').onsubmit=e=>{e.preventDefault();st.snips.unshift({trigger:$('#sTrig').value.trim(),text:$('#sText').value});$('#sTrig').value=$('#sText').value='';save();renderRows()};
 function bindSettings(){const c=st.cfg;
- for(const k of ['engine','groqKey','localCmd','lang','wake'])$('#'+k).value=c[k];
- $('#customTxt').value=c.custom;$('#autoPaste').checked=c.autoPaste;$('#aiClean').checked=c.aiClean;$('#notify').checked=c.notify;$('#hands').checked=c.hands!==false;$('#wakeEx').textContent=c.wake;
- for(const k of ['engine','groqKey','localCmd','lang','wake'])$('#'+k).onchange=()=>{c[k]=$('#'+k).value.trim();save();$('#wakeEx').textContent=c.wake;status()};
+ for(const k of ['engine','groqKey','localCmd','lang'])$('#'+k).value=c[k];
+ $('#autoPaste').checked=c.autoPaste;$('#notify').checked=c.notify;$('#hands').checked=c.hands!==false;
+ for(const k of ['engine','groqKey','localCmd','lang'])$('#'+k).onchange=()=>{c[k]=$('#'+k).value.trim();save();status()};
  
- $('#customTxt').onchange=()=>{c.custom=$('#customTxt').value;save()};
- for(const k of ['autoPaste','aiClean','notify'])$('#'+k).onchange=()=>{c[k]=$('#'+k).checked;save()};$('#hands').onchange=()=>{c.hands=$('#hands').checked;save();startWatcher()}
+ for(const k of ['autoPaste','notify'])$('#'+k).onchange=()=>{c[k]=$('#'+k).checked;save()};$('#hands').onchange=()=>{c.hands=$('#hands').checked;save();startWatcher()}
  $('#micSel').onchange=()=>{c.mic=$('#micSel').value;save();startWatcher()};$('#micRef').onclick=()=>startWatcher();renderMics()}
 
 /* ---------- status / banner ---------- */
@@ -648,43 +615,19 @@ async function stop(){const c=st.cfg;phase='busy';ui();
  catch(e){console.error(e);phase='idle';ui();toast('Something went wrong: '+(e.message||e))}}
 
 /* ---------- processing ---------- */
-const FILL=/\b(um+|uh+|erm|uhm|you know|i mean|sort of|kind of)\b[,.]?\s*/gi;
+const FILL=/\b(um+|uh+|erm|uhm)\b[,.]?\s*/gi;
 function applyDict(s){for(const d of st.dict){if(!d.from)continue;s=s.replace(new RegExp('\\b'+d.from.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','gi'),d.to)}return s}
-function applySnips(s){for(const n of st.snips){if(!n.trigger)continue;const re=new RegExp('\\b'+n.trigger.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b[.!]?','gi');s=s.replace(re,n.text)}return s}
-function basic(s){s=s.replace(FILL,'').replace(/\s+([,.!?])/g,'$1').replace(/\s{2,}/g,' ').trim();if(!s)return s;s=s[0].toUpperCase()+s.slice(1);if(!/[.!?]$/.test(s))s+='.';return s}
-const fails={};
-async function groqChat(prompt,big){const c=st.cfg,model=big?'openai/gpt-oss-120b':'openai/gpt-oss-20b';
- if(c.engine!=='groq'||!full||!/^[A-Za-z0-9_\-]{20,}$/.test(c.groqKey)||(fails[model]||0)>=2)return null;
- const f=dir+'/chat.json';await D.fs.writeFile(f,JSON.stringify({model,temperature:0.2,reasoning_effort:'low',max_completion_tokens:2000,messages:[{role:'user',content:prompt}]}),'utf8');
- const r=await D.childProcess.exec(`curl -s -S -X POST https://api.groq.com/openai/v1/chat/completions -H "Authorization: Bearer ${c.groqKey}" -H "Content-Type: application/json" --data-binary "@${wp(f)}"`,{timeout:25000});
- let j;try{j=JSON.parse(r.stdout)}catch{fails[model]=(fails[model]||0)+1;throw new Error('bad reply from Groq')}
- const t=j.choices?.[0]?.message?.content;if(!t){fails[model]=(fails[model]||0)+1;throw new Error(j.error?.message||'empty reply')}
- return t.trim()}
-async function ai(prompt,big){try{const t=await groqChat(prompt,big);if(t)return t}catch(e){log('fast cleanup failed: '+e.message)}
- if(!sample)return null;try{const r=await sample(prompt,{modelTier:'quick'});return r.text.trim()}catch(e){if(e?.code==='not_granted')sample=null;console.warn(e);return null}}
-async function grabSelection(){if(!full)return '';try{let cmd;
- if(isWin())cmd=`powershell -NoProfile -STA -Command "Set-Clipboard -Value ' ';Add-Type -AssemblyName System.Windows.Forms;[System.Windows.Forms.SendKeys]::SendWait('^c');Start-Sleep -Milliseconds 180;Get-Clipboard -Raw"`;
- else if(plat==='darwin')cmd=`printf ' ' | pbcopy; osascript -e 'tell application "System Events" to keystroke "c" using command down'; sleep 0.2; pbpaste`;
- else cmd=`xdotool key ctrl+c; sleep 0.2; xclip -o -selection clipboard`;
- const r=await D.childProcess.exec(cmd,{timeout:8000});return r.stdout.trim()}catch{return ''}}
-const SMART='Also: if the speaker corrects themselves ("actually", "I mean", "no wait", "scratch that"), keep only the corrected version. If they list things with number or sequence words ("one … two …", "first … second …"), format them as a numbered list with one item per line. Keep the tokens [[NL]] and [[NP]] exactly as written.';
-const NEEDAI=/\b(actually|i mean|no wait|scratch that|rather)\b|\b(one|first)\b.*\b(two|second)\b/i;
+function applySnips(s){const snippets=st.snips.filter(n=>n.trigger);if(!snippets.length)return {text:s,values:[]};const triggers=snippets.map(n=>({text:n.trigger,pattern:(/^\w/.test(n.trigger)?'\\b':'(?<!\\w)')+n.trigger.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+(/\w$/.test(n.trigger)?'\\b':'(?!\\w)')})).sort((a,b)=>b.text.length-a.text.length);const re=new RegExp('(?:'+triggers.map(n=>n.pattern).join('|')+')','gi'),values=[];const text=s.replace(re,match=>{const snippet=snippets.find(n=>n.trigger.toLowerCase()===match.toLowerCase());if(!snippet)return match;values.push(snippet.text);return `[[SNIP${values.length-1}]]`});return {text,values}}
+function restoreSnips(s,values){return s.replace(/\[\[SNIP(\d+)\]\]/g,(match,index)=>values[Number(index)]??match)}
+function basic(s){s=s.replace(FILL,'').replace(/\s+([,.!?])/g,'$1').replace(/\s{2,}/g,' ').trim();if(!s)return s;const leading=s.match(/^((?:\[\[SNIP\d+\]\]\s*)+)([a-z])/i);if(leading)s=leading[1]+leading[2].toUpperCase()+s.slice(leading[0].length);else s=s[0].toUpperCase()+s.slice(1);if(!/[.!?]$/.test(s)&&!/\[\[SNIP\d+\]\]$/.test(s))s+='.';return s}
 function voiceCmds(s){let enter=false;
  s=s.replace(/[\s,.]*\b(press|hit)\s+enter\b[\s.!]*$/i,()=>{enter=true;return ''});
  s=s.replace(/[\s,.]*\bnew\s+paragraph\b[\s,.]*/gi,' [[NP]] ').replace(/[\s,.]*\b(new\s+line|next\s+line)\b[\s,.]*/gi,' [[NL]] ');
  return {s:s.trim(),enter}}
-function fixTokens(s){return s.replace(/\s*\[\[NP\]\]\s*/g,'\n\n').replace(/\s*\[\[NL\]\]\s*/g,'\n').replace(/(\n)([a-z])/g,(m,a,b)=>a+b.toUpperCase()).trim()}
+function fixTokens(s){s=s.replace(/\s*\[\[NP\]\]\s*/g,'\n\n').replace(/\s*\[\[NL\]\]\s*/g,'\n').replace(/(\n)([a-z])/g,(m,a,b)=>a+b.toUpperCase());const leading=s.match(/^\n+/)?.[0]||'';return leading+s.slice(leading.length).trim()}
 async function finish(raw,secs,t1){const c=st.cfg;let out;const tf=performance.now();let enter=false,trail='';
- const wk=new RegExp('^\\s*(hey|ok|okay)[,]?\\s+'+c.wake.replace(/[^\w]/g,'')+'[,.!]?\\s*','i');
- if(wk.test(raw)){const ins=raw.replace(wk,'');setState('Thinking…');const sel=await grabSelection();
-  out=await ai(sel?`You are a writing assistant inside a dictation app. Apply this spoken instruction to the selected text and return ONLY the rewritten text, nothing else.\nInstruction: ${ins}\nSelected text:\n"""${sel}"""`:`You are a writing assistant inside a dictation app. Do what this spoken instruction asks and return ONLY the text to insert at the cursor, nothing else (no preamble, no quotes).\nInstruction: ${ins}`,true);
-  if(out==null){phase='idle';ui();toast(c.engine==='groq'?'Command Mode could not reach Groq. Check your key and try again.':'Command Mode needs the Groq engine. Pick it in Settings.');return}}
- else{const vc=voiceCmds(raw);enter=vc.enter;let s=applySnips(applyDict(vc.s));s=s.replace(/(\[\[N[PL]\]\]\s*)+$/,m=>{trail=m.includes('NP')?'\n\n':'\n';return ''});const m=MODES.find(x=>x.id===c.mode);
-  if(c.mode==='raw'||!c.aiClean||(c.mode==='clean'&&words(s)<7&&!NEEDAI.test(s)))out=c.mode==='raw'?s:basic(s);
-  else{setState('Polishing…');const instr=c.mode==='custom'?c.custom:m.p;const terms=st.dict.map(d=>d.to).join(', ');
-   out=await ai(`${instr}\nSpell these terms exactly: ${terms||'(none)'}.\nKeep any URLs or snippet text exactly as written. ${SMART}\nReturn ONLY the final text with no preamble, quotes or explanation.\nDictated text:\n"""${s}"""`,c.mode==='email'||c.mode==='custom');
-   if(out==null)out=basic(s);out=applyDict(out)}out=fixTokens(out)+trail}
- const h={t:Date.now(),raw,out,words:words(out),rw:words(raw),secs,mode:c.mode};st.hist.unshift(h);st.hist=st.hist.slice(0,500);if(c.engine==='groq'){(st.use=st.use||[]).push({t:h.t,secs});st.use.sort((a,b)=>a.t-b.t)}save();renderRecent();
+ const expanded=applySnips(applyDict(raw)),vc=voiceCmds(expanded.text);enter=vc.enter;let s=vc.s;s=s.replace(/(\[\[N[PL]\]\]\s*)+$/,m=>{trail=m.includes('NP')?'\n\n':'\n';return ''});out=restoreSnips(fixTokens(basic(s)),expanded.values)+trail;
+ const h={t:Date.now(),raw,out,words:words(out),rw:words(raw),secs};st.hist.unshift(h);st.hist=st.hist.slice(0,500);if(c.engine==='groq'){(st.use=st.use||[]).push({t:h.t,secs});st.use.sort((a,b)=>a.t-b.t)}save();renderRecent();
  if(c.autoPaste&&full){setState('Pasting…');const tp=performance.now();const ok=await paste(out);if(ok&&enter&&watcher){try{await watcher.stdin.write('K:enter\n')}catch{}}log('cleanup '+Math.round(tp-tf)+' ms, paste '+Math.round(performance.now()-tp)+' ms'+(t1?', total '+Math.round(performance.now()-t1)+' ms':''));if(c.notify&&ok)D.notification?.show({body:'Pasted '+h.words+' words'}).catch(()=>{})}
  phase='idle';ui();$('#live').textContent=out}
 async function paste(text){if(isWin()){try{const f=dir+'/out.txt';await D.fs.writeFile(f,text,'utf8');
@@ -711,8 +654,8 @@ function icon(size,tray){const c=document.createElement('canvas');c.width=c.heig
  g.fillStyle='#0b0a0b';g.beginPath();g.roundRect(0,0,256,256,56);g.fill();g.fillStyle='#ff2e93';g.beginPath();g.arc(128,128,78,0,7);g.fill();
  g.fillStyle='#111110';[[-36,26],[-18,48],[0,64],[18,44],[36,22]].forEach(([x,h])=>{g.beginPath();g.roundRect(128+x-6,128-h/2,12,h,6);g.fill()});return c.toDataURL('image/png')}
 async function setTray(){if(!D?.tray)return;try{if((await D.permissions.state('menu-bar'))!=='granted')return;
- await D.tray.set({icon:icon(64,true),title:phase==='rec'?'● Rec':'',toolTip:phase==='rec'?'Listening — press your hotkey to finish':'Voxa · '+(MODES.find(m=>m.id===st.cfg.mode)?.n||''),
-  menu:[...MODES.map(m=>({label:m.n,type:'radio',checked:st.cfg.mode===m.id,click:()=>{st.cfg.mode=m.id;save();renderChips();setTray()}})),{type:'separator'},{label:'Open Voxa',click:()=>D.window.show()}]})}catch(e){console.warn(e)}}
+ await D.tray.set({icon:icon(64,true),title:phase==='rec'?'● Rec':'',toolTip:phase==='rec'?'Listening — press your hotkey to finish':'Voxa · hold to dictate',
+  menu:[{label:'Open Voxa',click:()=>D.window.show()}]})}catch(e){console.warn(e)}}
 async function regHotkey(){if(!D?.globalShortcut)return;try{if(regKey)await D.globalShortcut.unregister(regKey);regKey='';
  if((await D.permissions.state('shortcuts'))==='denied')return status();
  const ok=await D.globalShortcut.register(st.cfg.hotkey,()=>toggle());regKey=ok?st.cfg.hotkey:'';if(!ok)toast('That hotkey is taken. Try another in Settings.')}catch(e){toast('Hotkey not set: '+e.message)}status()}
@@ -721,17 +664,17 @@ async function perms(){if(!D?.permissions){$('#perms').innerHTML='<span>Desktop 
  $('#perms').innerHTML=['full-access'].map(k=>`<span>${esc(k.replace('-',' '))}: ${esc(p[k]||'?')}</span>`).join('')}
 async function grant(){try{await D.permissions.request(['full-access'])}catch(e){toast('Permission request failed: '+e.message)}await boot2()}
 async function boot2(){try{plat=await D.os.platform()}catch{}await perms();
- if(!full&&D?.permissions){try{await D.permissions.request(['full-access']);await perms()}catch(e){log('permission prompt: '+e.message)}}if(full){try{home=(await D.os.homedir()).replace(/\\/g,'/');dir=home+'/.voxa';await D.fs.mkdir(dir,{recursive:true});$('#dirLbl').textContent='Data folder: '+dir;await load();bindSettings();renderChips();renderRows();renderRecent()}catch(e){console.error(e)}}
+ if(!full&&D?.permissions){try{await D.permissions.request(['full-access']);await perms()}catch(e){log('permission prompt: '+e.message)}}if(full){try{home=(await D.os.homedir()).replace(/\\/g,'/');dir=home+'/.voxa';await D.fs.mkdir(dir,{recursive:true});$('#dirLbl').textContent='Data folder: '+dir;await load();bindSettings();renderRows();renderRecent()}catch(e){console.error(e)}}
  await startWatcher();startOverlay();showKey();setTray();status()}
 $('#permBtn').onclick=()=>D?.permissions?grant():toast('Install the desktop app first.');
 $('#manageBtn').onclick=()=>D?.permissions?D.permissions.manage().then(boot2).catch(e=>toast(e.message)):toast('Install the desktop app first.');
 $('#openDir').onclick=()=>full?D.shell.openPath(dir).catch(e=>toast(e.message)):toast('Needs desktop access.');
 $('#testPaste').onclick=()=>{if(!full)return toast('Needs desktop access.');toast('Click into another app — pasting in 3 seconds…');setTimeout(()=>paste('Hello from Voxa 👋'),3000)};
 
-(async()=>{await load();bindSettings();showKey();renderChips();renderRows();renderRecent();draw();status();
+(async()=>{await load();bindSettings();showKey();renderRows();renderRecent();draw();status();
  const cl=window.claude;if(!cl?.use)return;
- const [d,s,dc]=await Promise.all([cl.use('desktop').catch(()=>null),cl.use('sample').catch(()=>null),cl.use('dictation').catch(()=>null)]);
- D=d;sample=s;dict=dc;
+ const [d,dc]=await Promise.all([cl.use('desktop').catch(()=>null),cl.use('dictation').catch(()=>null)]);
+ D=d;dict=dc;
  if(dict){dict.onPartial(({text})=>{liveTxt=text;$('#live').textContent=(finals+' '+text).trim()});dict.onFinal(({text})=>{finals=(finals+' '+text).trim();liveTxt='';$('#live').textContent=finals});
   dict.onState(({state})=>{if(state==='listening'){t0=performance.now()}else if(state==='idle'&&phase==='rec'&&st.cfg.engine==='builtin')stop()})}
  if(D?.fs){D.app.dock.setIcon(icon(256)).catch(()=>{});D.window.setOptions({width:1040,height:720,minWidth:380,minHeight:560}).catch(()=>{});

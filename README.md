@@ -9,7 +9,9 @@ Click the link, then download **Voxa-Windows.zip** under *Assets*.
 
 ## Features
 
-Hold to talk · Hands-free (double-tap to lock) · Auto clean-up · Backtrack ("2, actually 3") · Smart lists · Voice commands ("new line", "press enter") · Command Mode ("Hey Voxa, make this formal") · Styles · Dictionary · Snippets · Any language · Mic picker · Usage bar
+Hold to talk · Hands-free (double-tap to lock) · Deterministic clean-up · Voice commands ("new line", "press enter") · Dictionary · Snippets · Any language · Mic picker · Usage bar
+
+Dictation cleanup is local and predictable: it removes common filler words, normalizes spacing, and adds capitalization and punctuation. It does not rewrite dictation with an AI style or command prompt.
 
 ## Setup (2 minutes)
 
@@ -31,4 +33,5 @@ Voxa runs on your PC. Audio is sent to Groq only to be transcribed, using your o
 npm install
 npm start          # run
 npm run dist       # build (run on Windows)
+npm run test:cleanup # verify deterministic cleanup
 ```
