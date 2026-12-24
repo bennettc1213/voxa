@@ -25,7 +25,11 @@ const desktop = {
   shell: { openPath: p => inv('shell.openPath', p) },
   permissions: { state: async k => (k ? 'denied' : { 'full-access': 'granted' }), request: noop, manage: noop },
   window: { show: () => inv('win.show'), setOptions: noop },
-  app: { dock: { setIcon: noop } },
+  app: {
+    dock: { setIcon: noop },
+    getLoginItem: () => inv('app.getLoginItem'),
+    setLoginItem: opts => inv('app.setLoginItem', opts)
+  },
   Menu: { setApplicationMenu: noop },
   install: { state: async () => 'installed', open: noop, request: noop }
 };

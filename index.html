@@ -202,7 +202,9 @@ label.f small{font-weight:400;color:var(--mute);font-size:14px}
 .set{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 28px}
 .set h2{font-size:18px;grid-column:1/-1;margin:26px 0 4px;padding-top:18px;border-top:1px solid var(--line)}
 .tog{display:flex;gap:10px;align-items:center;margin:14px 0;font-weight:500}
-.tog input{width:20px;height:20px}
+.tog input{width:20px;height:20px;flex:0 0 auto}
+.tog-sub{margin-left:30px}
+.tog:has(input:disabled){opacity:.55;cursor:not-allowed}
 .perm{display:flex;flex-wrap:wrap;gap:8px;grid-column:1/-1}
 .perm span{font-size:14px;padding:6px 10px;border-radius:99px;background:var(--plane)}
 .btnrow{display:flex;gap:8px;flex-wrap:wrap;grid-column:1/-1;margin-top:10px}
@@ -229,6 +231,9 @@ code{font-size:13px;background:var(--plane);padding:2px 6px;border-radius:6px;ov
       <label class="tog"><input type="checkbox" id="autoPaste">Paste into the active app</label>
       <label class="tog"><input type="checkbox" id="aiClean">AI clean-up with Claude</label>
       <label class="tog"><input type="checkbox" id="notify">Notify when text is pasted</label>
+      <label class="tog"><input type="checkbox" id="launchAtLogin" aria-describedby="loginNote">Launch Voxa when Windows starts</label>
+      <label class="tog tog-sub"><input type="checkbox" id="startMinimized" aria-describedby="loginNote">Start minimized in the tray</label>
+      <p class="mute small" id="loginNote" aria-live="polite" style="margin:6px 0 0;display:none"></p>
     </div>
     <h2>Usage</h2>
     <div class="usage" id="usageSet" style="grid-column:1/-1;margin:0">
@@ -261,7 +266,7 @@ const MODES=[
  {id:'raw',n:'Raw',d:'Exactly what the engine heard. No AI.',p:''}];
 const isWin=()=>plat==='win32';
 let D=null,sample=null,dict=null,plat='',home='',dir='',full=false,engineOk=false,regKey='';
-let st={cfg:{engine:'groq',groqKey:'',localCmd:'whisper-cli -m "%USERPROFILE%\\whisper\\ggml-base.en.bin" -f "{file}" -nt -np',hotkey:'CmdOrCtrl+Shift+Space',holdKeys:['ControlLeft','AltLeft'],mic:'',mode:'clean',autoPaste:true,aiClean:true,notify:false,custom:'Write like a confident founder: short sentences, no fluff.',wake:'Voxa',lang:'en',hands:true},hist:[],dict:[{from:'claude code',to:'Claude Code'},{from:'n eight n',to:'n8n'},{from:'go high level',to:'GoHighLevel'}],snips:[{trigger:'my booking link',text:'You can grab a time that works for you here: https://cal.com/your-link'}]};
+let st={cfg:{engine:'groq',groqKey:'',localCmd:'whisper-cli -m "%USERPROFILE%\\whisper\\ggml-base.en.bin" -f "{file}" -nt -np',hotkey:'CmdOrCtrl+Shift+Space',holdKeys:['ControlLeft','AltLeft'],mic:'',mode:'clean',autoPaste:true,aiClean:true,notify:false,custom:'Write like a confident founder: short sentences, no fluff.',wake:'Voxa',lang:'en',hands:true,launchAtLogin:false,startMinimized:false},hist:[],dict:[{from:'claude code',to:'Claude Code'},{from:'n eight n',to:'n8n'},{from:'go high level',to:'GoHighLevel'}],snips:[{trigger:'my booking link',text:'You can grab a time that works for you here: https://cal.com/your-link'}]};
 let phase='idle',t0=0,rec=null,liveTxt='',finals='';
 
 /* ---------- storage ---------- */
@@ -275,7 +280,7 @@ async function load(){let j=null;
  if(j){try{const o=JSON.parse(j);st={...st,...o,cfg:{...st.cfg,...o.cfg}}}catch{}}}
 
 /* ---------- UI ---------- */
-$('#nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;$$('#nav button').forEach(x=>x.setAttribute('aria-current',x===b));$$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.v));if(b.dataset.v==='history')renderHist()};
+$('#nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;$$('#nav button').forEach(x=>x.setAttribute('aria-current',x===b));$$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.v));if(b.dataset.v==='history')renderHist();if(b.dataset.v==='settings')syncLoginItem().then(renderLoginUI)};
 function words(s){return (s.trim().match(/\S+/g)||[]).length}
 function weekStart(){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()}
 const LIM={h:7200,d:28800};
@@ -311,6 +316,29 @@ document.addEventListener('change',e=>{const t=e.target;if(t.dataset.d){st.dict[
 document.addEventListener('click',e=>{const a=e.target.closest('[data-dx]'),b=e.target.closest('[data-sx]');if(a){st.dict.splice(+a.dataset.dx,1);save();renderRows()}if(b){st.snips.splice(+b.dataset.sx,1);save();renderRows()}});
 $('#dictAdd').onsubmit=e=>{e.preventDefault();st.dict.unshift({from:$('#dFrom').value.trim(),to:$('#dTo').value.trim()});$('#dFrom').value=$('#dTo').value='';save();renderRows()};
 $('#snipAdd').onsubmit=e=>{e.preventDefault();st.snips.unshift({trigger:$('#sTrig').value.trim(),text:$('#sText').value});$('#sTrig').value=$('#sText').value='';save();renderRows()};
+let loginSupported=false,loginBusy=false,loginErr='';
+async function syncLoginItem(){
+ if(!D?.app?.getLoginItem){loginSupported=false;return}
+ try{
+  const s=await D.app.getLoginItem();
+  loginSupported=!!s?.supported;
+  if(loginSupported){
+   const nextL=!!s.launchAtLogin,nextM=nextL?!!s.startMinimized:st.cfg.startMinimized;
+   if(st.cfg.launchAtLogin!==nextL||st.cfg.startMinimized!==nextM){st.cfg.launchAtLogin=nextL;st.cfg.startMinimized=nextM;save()}
+  }
+ }catch(e){loginSupported=false;log('startup check failed: '+(e.message||e))}
+}
+function renderLoginUI(){
+ const elL=$('#launchAtLogin'),elM=$('#startMinimized'),note=$('#loginNote');
+ if(!elL||!elM||!note)return;
+ elL.checked=!!st.cfg.launchAtLogin;
+ elM.checked=!!st.cfg.startMinimized;
+ elL.disabled=!loginSupported||loginBusy;
+ elM.disabled=!loginSupported||loginBusy||!st.cfg.launchAtLogin;
+ if(!loginSupported){note.textContent='Available only in the installed Windows app.';note.style.display='block'}
+ else if(loginErr){note.textContent=loginErr;note.style.display='block'}
+ else{note.textContent='';note.style.display='none'}
+}
 function bindSettings(){const c=st.cfg;
  for(const k of ['engine','groqKey','localCmd','lang','wake'])$('#'+k).value=c[k];
  $('#customTxt').value=c.custom;$('#autoPaste').checked=c.autoPaste;$('#aiClean').checked=c.aiClean;$('#notify').checked=c.notify;$('#hands').checked=c.hands!==false;$('#wakeEx').textContent=c.wake;
@@ -318,6 +346,29 @@ function bindSettings(){const c=st.cfg;
  
  $('#customTxt').onchange=()=>{c.custom=$('#customTxt').value;save()};
  for(const k of ['autoPaste','aiClean','notify'])$('#'+k).onchange=()=>{c[k]=$('#'+k).checked;save()};$('#hands').onchange=()=>{c.hands=$('#hands').checked;save();startWatcher()}
+ renderLoginUI();
+ const onLoginToggle=async()=>{
+  const c2=st.cfg,prevL=!!c2.launchAtLogin,prevM=!!c2.startMinimized;
+  const nextL=$('#launchAtLogin').checked,nextM=$('#startMinimized').checked;
+  if(!loginSupported||!D?.app?.setLoginItem){renderLoginUI();return}
+  loginBusy=true;loginErr='';
+  $('#launchAtLogin').disabled=true;$('#startMinimized').disabled=true;$('#loginNote').style.display='none';
+  try{
+   const res=await D.app.setLoginItem({launchAtLogin:nextL,startMinimized:nextM});
+   c2.launchAtLogin=!!res.launchAtLogin;
+   c2.startMinimized=res.launchAtLogin?!!res.startMinimized:nextM;
+   save();
+   log('Windows startup '+(c2.launchAtLogin?(c2.startMinimized?'enabled (minimized)':'enabled'):'disabled'));
+  }catch(e){
+   c2.launchAtLogin=prevL;c2.startMinimized=prevM;
+   loginErr='Could not update Windows startup setting: '+(e.message||e);
+   toast(loginErr);
+  }finally{
+   loginBusy=false;renderLoginUI();
+  }
+ };
+ $('#launchAtLogin').onchange=onLoginToggle;
+ $('#startMinimized').onchange=onLoginToggle;
  $('#micSel').onchange=()=>{c.mic=$('#micSel').value;save();startWatcher()};$('#micRef').onclick=()=>startWatcher();renderMics()}
 
 /* ---------- status / banner ---------- */
@@ -721,7 +772,7 @@ async function perms(){if(!D?.permissions){$('#perms').innerHTML='<span>Desktop 
  $('#perms').innerHTML=['full-access'].map(k=>`<span>${esc(k.replace('-',' '))}: ${esc(p[k]||'?')}</span>`).join('')}
 async function grant(){try{await D.permissions.request(['full-access'])}catch(e){toast('Permission request failed: '+e.message)}await boot2()}
 async function boot2(){try{plat=await D.os.platform()}catch{}await perms();
- if(!full&&D?.permissions){try{await D.permissions.request(['full-access']);await perms()}catch(e){log('permission prompt: '+e.message)}}if(full){try{home=(await D.os.homedir()).replace(/\\/g,'/');dir=home+'/.voxa';await D.fs.mkdir(dir,{recursive:true});$('#dirLbl').textContent='Data folder: '+dir;await load();bindSettings();renderChips();renderRows();renderRecent()}catch(e){console.error(e)}}
+ if(!full&&D?.permissions){try{await D.permissions.request(['full-access']);await perms()}catch(e){log('permission prompt: '+e.message)}}if(full){try{home=(await D.os.homedir()).replace(/\\/g,'/');dir=home+'/.voxa';await D.fs.mkdir(dir,{recursive:true});$('#dirLbl').textContent='Data folder: '+dir;await load();await syncLoginItem();bindSettings();renderChips();renderRows();renderRecent()}catch(e){console.error(e)}}else{await syncLoginItem();renderLoginUI()}
  await startWatcher();startOverlay();showKey();setTray();status()}
 $('#permBtn').onclick=()=>D?.permissions?grant():toast('Install the desktop app first.');
 $('#manageBtn').onclick=()=>D?.permissions?D.permissions.manage().then(boot2).catch(e=>toast(e.message)):toast('Install the desktop app first.');
