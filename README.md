@@ -21,6 +21,8 @@ Hold to talk · Hands-free (double-tap to lock) · Auto clean-up · Backtrack ("
 
 Closing the window keeps Voxa running in the system tray. Right-click the tray icon to quit.
 
+During an NSIS update, the installer requests a normal shutdown from the exact installed Voxa executable. If Voxa cannot be verified as stopped before the installer timeout, the update aborts; close Voxa manually and try again.
+
 ## Privacy
 
 Voxa runs on your PC. Audio is sent to Groq only to be transcribed, using your own key.
@@ -31,4 +33,5 @@ Voxa runs on your PC. Audio is sent to Groq only to be transcribed, using your o
 npm install
 npm start          # run
 npm run dist       # build (run on Windows)
+npm run test:shutdown # verify update shutdown
 ```

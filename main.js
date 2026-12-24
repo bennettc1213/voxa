@@ -1,11 +1,20 @@
 const { app, BrowserWindow, Tray, Menu, ipcMain, shell, nativeImage } = require('electron');
 const path = require('path'), fs = require('fs'), os = require('os'), cp = require('child_process');
+const { hasUpdateQuitFlag, secondInstanceAction } = require('./update-shutdown');
 if (!app.requestSingleInstanceLock()) { app.quit(); return; }
+if (hasUpdateQuitFlag(process.argv)) {
+  app.whenReady().then(() => app.quit());
+  return;
+}
 let win, tray, quitting = false;
 const procs = new Map(); let pid = 0;
 
 function show() { if (!win) return; win.show(); win.focus(); }
-app.on('second-instance', show);
+app.on('second-instance', (_, argv) => {
+  const action = secondInstanceAction(argv, process.execPath);
+  if (action === 'quit') { quitting = true; app.quit(); }
+  else if (action === 'show') show();
+});
 
 app.whenReady().then(() => {
   win = new BrowserWindow({
