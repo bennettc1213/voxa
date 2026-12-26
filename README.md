@@ -27,8 +27,22 @@ Voxa runs on your PC. Audio is sent to Groq only to be transcribed, using your o
 
 ## Build it yourself
 
-```
-npm install
-npm start          # run
-npm run dist       # build (run on Windows)
-```
+    npm install
+    npm start          # run
+    npm run dist       # build (run on Windows)
+
+---
+
+## Linux
+
+### Build & Package on Linux
+
+    npm run dist:linux
+    bash linux_scripts/package-linux.sh
+
+### Prerequisites
+
+- `whisper-cli` on your `PATH` and model file at `~/whisper/ggml-base.en.bin` (for Local Whisper)
+- `xdotool` and `xclip` (for auto-paste and selection capture)
+
+
